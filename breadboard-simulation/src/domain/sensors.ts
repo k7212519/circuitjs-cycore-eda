@@ -1,10 +1,10 @@
 import { BOARD_HEIGHT, BOARD_WIDTH, boardPointLabel, holeById } from './board'
 import type { BreadboardDocument, Point } from './types'
 
-export const SENSOR_KINDS = ['dht11', 'hc-sr04', 'hc-sr501', 'light', 'sound', 'soil', 'flame', 'mq2', 'obstacle', 'hall', 'thermistor', 'vibration', 'motor', 'sg90', 'traffic-light', 'relay', 'potentiometer', 'buzzer'] as const
+export const SENSOR_KINDS = ['dht11', 'hc-sr04', 'hc-sr501', 'light', 'sound', 'soil', 'flame', 'mq2', 'obstacle', 'hall', 'thermistor', 'vibration', 'motor', 'sg90', 'traffic-light', 'relay', 'potentiometer', 'max98357a', 'inmp441', 'speaker-3070', 'st7789', 'buzzer'] as const
 export type SensorKind = typeof SENSOR_KINDS[number]
-export const PALETTE_SENSOR_KINDS: SensorKind[] = ['dht11', 'hc-sr04', 'obstacle', 'light', 'sound', 'thermistor', 'mq2', 'motor', 'sg90', 'traffic-light', 'relay', 'vibration', 'potentiometer']
-export interface SensorModel { name: string; model: string; pins: string[]; width: number; height: number; color: string; headHeight?: number }
+export const PALETTE_SENSOR_KINDS: SensorKind[] = ['dht11', 'hc-sr04', 'obstacle', 'light', 'sound', 'thermistor', 'mq2', 'motor', 'sg90', 'traffic-light', 'relay', 'vibration', 'potentiometer', 'max98357a', 'inmp441', 'speaker-3070', 'st7789']
+export interface SensorModel { name: string; model: string; pins: string[]; width: number; height: number; color: string; headHeight?: number; topPins?: number }
 // Pin order is for the depicted breakout variant, viewed from the component side.
 export const SENSOR_MODELS: Record<SensorKind, SensorModel> = {
   dht11: { name: '温湿度传感器', model: 'DHT11 三针模块', pins: ['VCC', 'DATA', 'GND'], width: 66, height: 112, color: '#24568a' },
@@ -20,16 +20,21 @@ export const SENSOR_MODELS: Record<SensorKind, SensorModel> = {
   thermistor: { name: '热敏传感器', model: 'NTC 温度模块', pins: ['VCC', 'GND', 'DO', 'AO'], width: 68, height: 112, color: '#24568a', headHeight: 28 },
   vibration: { name: '震动传感器', model: 'SW-420 模块', pins: ['VCC', 'GND', 'DO'], width: 64, height: 112, color: '#24568a', headHeight: 18 },
   motor: { name: '130 小风扇', model: '130 直流电机风扇', pins: ['M+', 'M−'], width: 88, height: 126, color: '#f4c629' },
-  sg90: { name: 'SG90 舵机', model: 'SG90', pins: ['GND', 'VCC', 'PWM'], width: 110, height: 120, color: '#236ac0' },
+  sg90: { name: 'SG90 舵机', model: 'SG90', pins: ['GND', 'VCC', 'PWM'], width: 82, height: 120, color: '#236ac0' },
   'traffic-light': { name: '红绿灯模块', model: 'TRAFFIC LIGHT', pins: ['GND', 'R', 'Y', 'G'], width: 68, height: 168, color: '#285b43' },
-  relay: { name: '单路继电器', model: 'RELAY · 1CH', pins: ['VCC', 'GND', 'IN', 'NC', 'COM', 'NO'], width: 62, height: 130, color: '#173d68' },
+  relay: { name: '单路继电器', model: 'RELAY · 1CH', topPins: 3, pins: ['VCC', 'GND', 'IN', 'NC', 'COM', 'NO'], width: 62, height: 130, color: '#173d68' },
   buzzer: { name: '无源压电蜂鸣器', model: '两脚无源压电蜂鸣器', pins: ['+', '−'], width: 76, height: 76, color: '#202124' },
-  potentiometer: { name: '旋钮电位器', model: 'ROTARY POT', pins: ['VCC', 'SIG', 'GND'], width: 96, height: 110, color: '#285b43' },
-
+  potentiometer: { name: '旋钮电位器', model: 'ROTARY POT', pins: ['GND', 'VCC', 'OUT'], width: 96, height: 110, color: '#285b43' },
+  max98357a: { name: 'MAX98357A 放大器', model: 'MAX98357A · I²S', pins: ['LRC', 'BCLK', 'DIN', 'GAIN', 'SD', 'GND', 'VIN', 'OUT+', 'OUT−'], topPins: 2, width: 108, height: 100, color: '#61409c' },
+  inmp441: { name: 'INMP441 麦克风', model: 'INMP441 · I²S MEMS', pins: ['L/R', 'WS', 'SCK', 'GND', 'VDD', 'SD'], width: 96, height: 96, color: '#583f96' },
+  'speaker-3070': { name: '扬声器', model: '3070 · 30 × 70 mm', pins: ['+', '−'], width: 182, height: 78, color: '#222930' },
+  st7789: { name: 'ST7789 LCD 显示屏', model: 'ST7789 · 240 × 240 · SPI', pins: ['GND', 'VCC', 'SCL', 'SDA', 'RST', 'DC', 'CS', 'BL'], width: 166, height: 192, color: '#153c61' },
 }
 export interface ExternalSensor { id: string; kind: SensorKind; position: Point; rotation: 0 | 90 | 180 | 270 }
 export interface SensorPinRef { sensorId: string; pin: number }
 export type WireEndpoint = { type: 'hole'; holeId: string } | ({ type: 'sensor' } & SensorPinRef)
+export const SENSOR_WIRE_COLORS = ['#e34b43', '#36a568', '#277fdb', '#f28c28', '#f6d443']
+
 export interface WireLane { axis: 'x' | 'y'; value: number }
 export interface SensorWire { id: string; from: WireEndpoint; to: WireEndpoint; color: string; waypoints?: Point[]; lanes?: WireLane[] }
 export interface Bounds { x: number; y: number; width: number; height: number }
@@ -37,9 +42,21 @@ export const endpointKey = (e: WireEndpoint) => e.type === 'hole' ? e.holeId : `
 export function sensorPinLocal(sensor: Pick<ExternalSensor, 'kind'>, pin: number): Point & { direction: Point } {
   const model = SENSOR_MODELS[sensor.kind]
   if (sensor.kind === 'motor') return { x: (pin - 0.5) * 18, y: 32, direction: { x: 0, y: 1 } }
-  const top = sensor.kind === 'relay' && pin >= 3
-  const count = sensor.kind === 'relay' ? 3 : model.pins.length
-  return { x: ((top ? pin - 3 : pin) - (count - 1) / 2) * 18, y: (top ? -1 : 1) * (model.height / 2 + 12), direction: { x: 0, y: top ? -1 : 1 } }
+  if (sensor.kind === 'speaker-3070') {
+    return { x: model.width / 2 + 34, y: pin === 0 ? -9 : 9, direction: { x: 1, y: 0 } }
+  }
+  if (sensor.kind === 'inmp441') {
+    const side = pin < 3 ? -1 : 1
+    return { x: side * (model.width / 2 + 12), y: (pin % 3 - 1) * 18, direction: { x: side, y: 0 } }
+  }
+  const bottomCount = model.pins.length - (model.topPins ?? 0)
+  const top = pin >= bottomCount
+  const count = top ? model.topPins! : bottomCount
+  // Keep existing endpoint IDs (7 = positive, 8 = negative) when mirroring the output bank.
+  const spacing = sensor.kind === 'max98357a' ? (top ? -26 : 15) : 18
+  const x = ((top ? pin - bottomCount : pin) - (count - 1) / 2) * spacing
+  const direction = top ? -1 : 1
+  return { x, y: direction * (model.height / 2 + 12), direction: { x: 0, y: direction } }
 }
 function rotate(point: Point, rotation: ExternalSensor['rotation']): Point {
   switch (rotation) {
@@ -113,7 +130,8 @@ function clearSegment(a: Point, b: Point, boxes: Bounds[]): boolean {
 }
 export const PARALLEL_WIRE_GAP = 12
 export const MIN_PARALLEL_WIRE_GAP = 9
-const BEND_COST = 48
+const BEND_COST = 96
+const PIN_EXIT = 22
 export interface WireSegment { from: Point; to: Point }
 export function wireSegments(points: Point[]): WireSegment[] {
   const clean = cleanOrthogonalPoints(points)
@@ -297,7 +315,7 @@ function pinStub(document: BreadboardDocument, endpoint: WireEndpoint, point: Po
   const sensor = endpoint.type === 'sensor' && !free ? document.sensors?.find(s => s.id === endpoint.sensorId) : undefined
   if (!sensor || endpoint.type !== 'sensor') return point
   const d = rotate(sensorPinLocal(sensor, endpoint.pin).direction, sensor.rotation)
-  return { x: point.x + d.x * 22, y: point.y + d.y * 22 }
+  return { x: point.x + d.x * PIN_EXIT, y: point.y + d.y * PIN_EXIT }
 }
 function adaptRoute(points: Point[], a: Point, b: Point): Point[] {
   if (points.length < 3) return []
@@ -309,46 +327,119 @@ function adaptRoute(points: Point[], a: Point, b: Point): Point[] {
   else moved[moved.length - 2]!.y = b.y
   return cleanOrthogonalPoints(moved)
 }
+
+function onLane(point: Point, axis: WireLane['axis'], value: number): Point {
+  return axis === 'x' ? { x: value, y: point.y } : { x: point.x, y: value }
+}
+
+// Each saved lane is an interior segment. Intersect consecutive lanes directly:
+// moving a lane changes its adjacent corners, without searching for a path to it.
+function joinLanes(start: Point, finish: Point, lanes: WireLane[]): Point[] {
+  const first = lanes[0]!, last = lanes.at(-1)!
+  const result = [start, onLane(start, first.axis, first.value)]
+  for (let i = 1; i < lanes.length; i++) {
+    const prev = lanes[i - 1]!, lane = lanes[i]!
+    if (prev.axis === lane.axis) return []
+    result.push(prev.axis === 'x' ? { x: prev.value, y: lane.value } : { x: lane.value, y: prev.value })
+  }
+  return [...result, onLane(finish, last.axis, last.value), finish]
+}
+
+// Try straight, L and Z paths first. The two pin exits, box edges and nearby
+// parallel runs supply useful turn coordinates without a fine routing grid.
+function compactPaths(start: Point, finish: Point, boxes: Bounds[], reserved: WireSegment[], gap: number): Point[][] {
+  const paths = [
+    [start, { x: start.x, y: finish.y }, finish],
+    [start, { x: finish.x, y: start.y }, finish],
+  ]
+  for (const axis of ['x', 'y'] as const) {
+    const min = Math.min(start[axis], finish[axis]), max = Math.max(start[axis], finish[axis])
+    const turns = new Set([(min + max) / 2])
+    for (const box of boxes) {
+      turns.add(box[axis])
+      turns.add(box[axis] + (axis === 'x' ? box.width : box.height))
+    }
+    for (const { from, to } of reserved) {
+      if (from[axis] !== to[axis]) continue
+      turns.add(from[axis] - gap)
+      turns.add(from[axis] + gap)
+    }
+    for (const value of turns) {
+      if (value < min - 48 || value > max + 48) continue
+      paths.push([start, onLane(start, axis, value), onLane(finish, axis, value), finish])
+    }
+  }
+  return paths
+}
+
+function moduleBoxes(document: BreadboardDocument) {
+  return (document.sensors ?? []).map(sensor => {
+    const r = sensorBounds(sensor, false)
+    return { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 }
+  })
+}
+
+function clearsModules(points: Point[], start: Point, finish: Point, boxes: Bounds[]): boolean {
+  if (!simpleRoute(points)) return false
+  const a = points[0]!, b = points.at(-1)!
+  // The first and last runs must contain the fixed, outward pin exits.
+  for (const [pin, stub, corner] of [[a, start, points[1]!], [b, finish, points.at(-2)!]] as const) {
+    const exit = vector(pin, stub), run = vector(pin, corner)
+    if (dot(exit, run) < dot(exit, exit)) return false
+  }
+  return wireSegments([start, ...points.slice(1, -1), finish]).every(s => clearSegment(s.from, s.to, boxes))
+}
+
 function routeSensorWire(document: BreadboardDocument, wire: SensorWire, reserved: WireSegment[], preview?: EndpointPreview, preferred?: Point[], planned?: Point[]): Point[] {
   const a = preview?.end === 'from' ? preview.point : endpointPoint(document, wire.from)
   const b = preview?.end === 'to' ? preview.point : endpointPoint(document, wire.to)
   if (!a || !b) return []
-  const boxes = (document.sensors ?? []).map(s => { const r = sensorBounds(s, false); return { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 } })
+  const boxes = moduleBoxes(document)
   const start = pinStub(document, wire.from, a, preview?.end === 'from'), finish = pinStub(document, wire.to, b, preview?.end === 'to')
   const incoming = vector(a, start), outgoing = vector(finish, b)
   const ownStubs = [{ from: a, to: start }, { from: finish, to: b }].filter(s => !samePoint(s.from, s.to))
-  const obstacles = [...reserved, ...ownStubs]
-  const guides = wireGuides(wire)
-  const valid = (points: Point[], required: RouteGuide[], gap: number) => {
-    if (!simpleRoute(points) || !samePoint(points[0]!, a) || !samePoint(points.at(-1)!, b) || guideProgress(points, required) !== required.length) return false
-    const first = vector(a, points[1]!), last = vector(points.at(-2)!, b)
-    if ((directionOf(incoming) && (directionOf(first) !== directionOf(incoming) || dot(first, first) < dot(incoming, incoming))) || (directionOf(outgoing) && (directionOf(last) !== directionOf(outgoing) || dot(last, last) < dot(outgoing, outgoing)))) return false
-    // Exits can touch their own terminal body (notably the motor); the rest
-    // of the path must avoid every module, including unconnected modules.
-    const core = cleanOrthogonalPoints([start, ...points.slice(1, -1), finish])
-    return wireSegments(core).every(s => clearSegment(s.from, s.to, boxes)) && wireSegments(points).every(s => !reserved.some(r => parallelConflict(s, r, gap)))
-  }
+  const guides = preview ? [] : wireGuides(wire)
+  const valid = (points: Point[], gap: number) => clearsModules(points, start, finish, boxes)
+    && wireSegments(points).every(s => !reserved.some(r => parallelConflict(s, r, gap)))
+  const connect = (core: Point[]) => cleanOrthogonalPoints([a, ...core, b])
   const old = preferred ? adaptRoute(preferred, a, b) : []
-  const plan = planned ? cleanOrthogonalPoints(planned) : []
-  if (plan.length && valid(plan, guides, PARALLEL_WIRE_GAP)) return plan
   const search = (required: RouteGuide[], gap: number) => {
-    const core = routeBetween(start, finish, boxes, obstacles, required, incoming, outgoing, gap, old)
-    if (!core) return null
-    const result = cleanOrthogonalPoints([a, ...core, b])
-    return valid(result, required, gap) ? result : null
+    const core = routeBetween(start, finish, boxes, [...reserved, ...ownStubs], required, incoming, outgoing, gap, old)
+    const points = core && connect(core)
+    return points && valid(points, gap) && guideProgress(points, required) === required.length ? points : null
   }
-  // Respect the user's lanes whenever feasible. Only relax an invalid lane
-  // after testing both preferred and minimum safe wire separation.
-  for (const required of guides.length ? [guides, []] : [[]]) {
-    let best = search(required, PARALLEL_WIRE_GAP)
-    if (!best || routeCost(best) >= Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + 3 * BEND_COST) {
-      const compact = search(required, MIN_PARALLEL_WIRE_GAP)
-      if (compact && (!best || routeCost(compact, reserved) < routeCost(best, reserved))) best = compact
+
+  if (guides.length) {
+    if (guides.every((g): g is WireLane => 'axis' in g)) {
+      const joined = joinLanes(start, finish, guides)
+      const manual = joined.length ? connect(joined) : []
+      if (valid(manual, MIN_PARALLEL_WIRE_GAP) && guideProgress(manual, guides) === guides.length) return manual
     }
-    if (old.length && valid(old, required, PARALLEL_WIRE_GAP) && (!best || routeCost(old, reserved) <= routeCost(best, reserved) + PARALLEL_WIRE_GAP)) return old
-    if (best) return best
+    // Legacy waypoints and blocked lanes may need a detour. Do not force an
+    // obsolete guide through a new series of switchbacks after a module moves.
+    const guided = search(guides, MIN_PARALLEL_WIRE_GAP)
+    if (guided && guided.length <= guides.length + 5) return guided
   }
-  return []
+  if (planned) {
+    const plan = cleanOrthogonalPoints(planned)
+    if (valid(plan, PARALLEL_WIRE_GAP)) return plan
+  }
+  let best: Point[] = [], bestCost = Infinity
+  const distance = Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+  for (const gap of [PARALLEL_WIRE_GAP, MIN_PARALLEL_WIRE_GAP]) {
+    const consider = (points: Point[]) => {
+      const cost = routeCost(points, reserved)
+      if (cost < bestCost && valid(points, gap)) { best = points; bestCost = cost }
+    }
+    for (const path of compactPaths(start, finish, boxes, reserved, gap)) consider(connect(path))
+    if (bestCost > distance + 3 * BEND_COST) {
+      const detour = search([], gap)
+      if (detour) consider(detour)
+    }
+    if (bestCost <= distance + 2 * BEND_COST) break
+  }
+  if (old.length && valid(old, PARALLEL_WIRE_GAP) && routeCost(old, reserved) <= bestCost + PARALLEL_WIRE_GAP) return old
+  return best
 }
 
 // A shared fan-out gives peers a chance to move together instead of forcing the
@@ -356,7 +447,6 @@ function routeSensorWire(document: BreadboardDocument, wire: SensorWire, reserve
 function fanOutPlans(document: BreadboardDocument): Map<string, Point[]> {
   const groups = new Map<string, { wire: SensorWire; pin: Point; target: Point; n: Point; t: Point; side: number }[]>()
   for (const wire of document.sensorWires ?? []) {
-    if (wireGuides(wire).length) continue
     const source = wire.from.type === 'sensor' && wire.to.type === 'hole' ? wire.from : wire.to.type === 'sensor' && wire.from.type === 'hole' ? wire.to : undefined
     if (!source) continue
     const sensor = document.sensors?.find(s => s.id === source.sensorId)
@@ -364,17 +454,20 @@ function fanOutPlans(document: BreadboardDocument): Map<string, Point[]> {
     if (!sensor || !pin || !target) continue
     const n = rotate(sensorPinLocal(sensor, source.pin).direction, sensor.rotation), t = { x: n.y, y: -n.x }
     const side = Math.sign(dot(vector(pin, target), t))
-    if (!side || dot(vector(pin, target), n) < 22) continue
+    if (!side || dot(vector(pin, target), n) < PIN_EXIT) continue
     const key = `${source.sensorId}:${n.x}:${n.y}:${side}`
     const group = groups.get(key) ?? []
     group.push({ wire, pin, target, n, t, side }); groups.set(key, group)
   }
   const plans = new Map<string, Point[]>()
   for (const group of groups.values()) {
-    if (group.length < 2) continue
     group.sort((a, b) => b.side * dot(vector(a.pin, b.pin), a.t))
     for (const [rank, { wire, pin, target, n, t }] of group.entries()) {
-      const turn = { x: pin.x + n.x * (22 + rank * PARALLEL_WIRE_GAP), y: pin.y + n.y * (22 + rank * PARALLEL_WIRE_GAP) }
+      // Keep each pin's slot even when a neighboring run has been edited.
+      if (wireGuides(wire).length) continue
+      const offset = PIN_EXIT + rank * PARALLEL_WIRE_GAP
+      if (offset > dot(vector(pin, target), n)) continue
+      const turn = { x: pin.x + n.x * offset, y: pin.y + n.y * offset }
       const shift = dot(vector(turn, target), t)
       const points = [pin, turn, { x: turn.x + t.x * shift, y: turn.y + t.y * shift }, target]
       plans.set(wire.id, wire.from.type === 'sensor' ? points : points.reverse())
@@ -382,12 +475,16 @@ function fanOutPlans(document: BreadboardDocument): Map<string, Point[]> {
   }
   return plans
 }
-export function sensorWireRoutes(document: BreadboardDocument, preview?: EndpointPreview & { wireId: string }, preferred?: Map<string, Point[]>): Map<string, Point[]> {
-  const wires = document.sensorWires ?? []
-  const boardSegments = document.wires.flatMap(w => {
+function boardWireSegments(document: BreadboardDocument): WireSegment[] {
+  return document.wires.flatMap(w => {
     const a = holeById.get(w.from), b = holeById.get(w.to)
     return a && b && (a.x === b.x || a.y === b.y) ? [{ from: a, to: b }] : []
-  }) as WireSegment[]
+  })
+}
+
+export function sensorWireRoutes(document: BreadboardDocument, preview?: EndpointPreview & { wireId: string }, preferred?: Map<string, Point[]>): Map<string, Point[]> {
+  const wires = document.sensorWires ?? []
+  const boardSegments = boardWireSegments(document)
   const stubs = wires.map(wire => ({ id: wire.id, segments: (['from', 'to'] as const).flatMap(end => {
     const p = preview?.wireId === wire.id && preview.end === end ? preview.point : endpointPoint(document, wire[end])
     if (!p) return []
@@ -396,26 +493,18 @@ export function sensorWireRoutes(document: BreadboardDocument, preview?: Endpoin
   }) }))
   // Geometry and endpoint identity make routing independent of creation order.
   const key = (w: SensorWire) => [endpointKey(w.from), endpointKey(w.to)].sort().join('|')
-  const ordered = [...wires].sort((a, b) => Number(Boolean(wireGuides(b).length)) - Number(Boolean(wireGuides(a).length)) || key(a).localeCompare(key(b)))
-  const pass = (plans?: Map<string, Point[]>) => {
-    const routes = new Map<string, Point[]>(), reserved = [...boardSegments]
-    for (const wire of ordered) {
-      const obstacles = [...reserved, ...stubs.filter(s => s.id !== wire.id).flatMap(s => s.segments)]
-      const points = routeSensorWire(document, wire, obstacles, preview?.wireId === wire.id ? preview : undefined, preferred?.get(wire.id), preview?.wireId === wire.id ? undefined : plans?.get(wire.id))
-      routes.set(wire.id, points); reserved.push(...wireSegments(points))
-    }
-    return routes
-  }
-  const baseline = pass()
+  const priority = (wire: SensorWire) => wire.id === preview?.wireId ? 2 : wireGuides(wire).length ? 0 : 1
+  const ordered = [...wires].sort((a, b) => priority(a) - priority(b) || key(a).localeCompare(key(b)))
   const plans = fanOutPlans(document)
-  if (!plans.size) return baseline
-  const bundled = pass(plans)
-  const score = (routes: Map<string, Point[]>) => {
-    const segments = [...routes].map(([id, points]) => ({ id, segments: wireSegments(points) }))
-    return [...routes].reduce((sum, [id, points]) => sum + routeCost(points, [...boardSegments, ...segments.filter(s => s.id !== id).flatMap(s => s.segments)]), 0)
+  const routes = new Map<string, Point[]>(), reserved = [...boardSegments]
+  for (const wire of ordered) {
+    const obstacles = [...reserved, ...stubs.filter(s => s.id !== wire.id).flatMap(s => s.segments)]
+    const moving = preview?.wireId === wire.id
+    const points = routeSensorWire(document, wire, obstacles, moving ? preview : undefined, preferred?.get(wire.id), moving ? undefined : plans.get(wire.id))
+    routes.set(wire.id, points)
+    reserved.push(...wireSegments(points))
   }
-  // Hysteresis keeps a valid previous topology when the improvement is tiny.
-  return score(bundled) + (preferred ? PARALLEL_WIRE_GAP : 0) < score(baseline) ? bundled : baseline
+  return routes
 }
 
 export function sensorWirePoints(document: BreadboardDocument, wire: SensorWire, preview?: EndpointPreview): Point[] {
@@ -430,20 +519,72 @@ export function wireSegmentHandles(points: Point[]) {
   }))
 }
 
-// Retain only edited lanes, in traversal order. Automatic connector corners
-// remain free to follow moved terminals. Editing a lane replaces its old value.
-export function moveWireLane(wire: SensorWire, points: Point[], index: number, point: Point): WireLane[] {
-  const segments = wireSegments(points), segment = segments[index]
-  if (!segment) return wire.lanes ?? []
-  const axis = segment.from.x === segment.to.x ? 'x' : 'y'
-  const lane: WireLane = { axis, value: point[axis] }
-  const existing = wireGuides(wire).filter((g): g is WireLane => 'axis' in g)
-  const placed = existing.flatMap(g => {
-    const i = segments.findIndex(s => followsGuide(s.from, s.to, g))
-    return i < 0 || i === index ? [] : [{ lane: g, index: i }]
+// Always edit the geometry at drag start. Only the two corners bordering the
+// handle move. Fixed endpoints need a connector; sensor pins also need a lead.
+function shiftSegment(wire: SensorWire, points: Point[], index: number, pointer: Point) {
+  const from = points[index], to = points[index + 1]
+  if (!from || !to) return null
+  const axis = from.x === to.x ? 'x' : 'y'
+  let value = pointer[axis]
+  for (const p of [points[index - 1], points[index + 2], from]) {
+    if (p && Math.abs(p[axis] - value) < 5) { value = p[axis]; break }
+  }
+  const lead = (pin: Point, next: Point) => ({
+    x: pin.x + Math.sign(next.x - pin.x) * PIN_EXIT,
+    y: pin.y + Math.sign(next.y - pin.y) * PIN_EXIT,
   })
-  placed.push({ lane, index })
-  return placed.sort((a, b) => a.index - b.index).map(p => p.lane)
+  // Stop a transverse drag at the pin exit instead of folding the wire back.
+  const clampExit = (pin: Point, next: Point) => {
+    const limit = lead(pin, next)[axis]
+    value = limit > pin[axis] ? Math.max(limit, value) : Math.min(limit, value)
+  }
+  if (index === 1 && wire.from.type === 'sensor') clampExit(points[0]!, from)
+  if (index === points.length - 3 && wire.to.type === 'sensor') clampExit(points.at(-1)!, to)
+
+  const before = points.slice(0, index), after = points.slice(index + 2)
+  if (!before.length) {
+    before.push(from)
+    if (wire.from.type === 'sensor') before.push(lead(from, to))
+  }
+  if (!after.length) {
+    after.push(to)
+    if (wire.to.type === 'sensor') after.unshift(lead(to, from))
+  }
+  const left = index === 0 ? before.at(-1)! : from
+  const right = index === points.length - 2 ? after[0]! : to
+  const shifted = cleanOrthogonalPoints([...before, onLane(left, axis, value), onLane(right, axis, value), ...after])
+  const changed = shifted.length !== points.length || shifted.some((p, i) => !samePoint(p, points[i]!))
+  const handle = { ...pointer, [axis]: changed ? value : from[axis] }
+  // A Z collapsed to an L still needs the hole-side lane to survive a reload.
+  const segments = wireSegments(shifted)
+  const interior = segments.length === 2
+    ? [segments[wire.from.type === 'hole' ? 0 : 1]!]
+    : segments.slice(1, -1)
+  const lanes = interior.map<WireLane>(s => s.from.x === s.to.x
+    ? { axis: 'x', value: s.from.x } : { axis: 'y', value: s.from.y })
+  return { points: shifted, lanes, changed, handle }
+}
+
+export function moveWireLane(wire: SensorWire, points: Point[], index: number, point: Point): WireLane[] {
+  return shiftSegment(wire, points, index, point)?.lanes ?? wire.lanes ?? []
+}
+
+export function editWireSegment(document: BreadboardDocument, wire: SensorWire, routes: Map<string, Point[]>, index: number, pointer: Point) {
+  const original = routes.get(wire.id)
+  if (!original?.length) return null
+  const edit = shiftSegment(wire, original, index, pointer)
+  if (!edit?.changed) return edit
+  const { points } = edit
+  const start = pinStub(document, wire.from, original[0]!)
+  const finish = pinStub(document, wire.to, original.at(-1)!)
+  if (!clearsModules(points, start, finish, moduleBoxes(document))) return null
+  const segments = wireSegments(points)
+  const conflicts = (other: WireSegment) => segments.some(s => parallelConflict(s, other, MIN_PARALLEL_WIRE_GAP))
+  for (const [id, route] of routes) {
+    if (id !== wire.id && wireSegments(route).some(conflicts)) return null
+  }
+  if (boardWireSegments(document).some(conflicts)) return null
+  return edit
 }
 
 export function roundedOrthogonalPath(points: Point[]): string {

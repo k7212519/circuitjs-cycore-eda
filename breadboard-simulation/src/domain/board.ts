@@ -1,4 +1,4 @@
-import type { ComponentKind, Hole, Point, TwoPinComponentKind } from './types'
+import type { ComponentKind, Hole, Point, ToolKind, TwoPinComponentKind } from './types'
 
 export const BOARD_ID = 'dual-830-trimmed-v1' as const
 export const BOARD_WIDTH = 1188
@@ -89,8 +89,13 @@ export function isTwoPinComponent(kind: ComponentKind): kind is TwoPinComponentK
 
 export type RigidModuleKind = Extract<ComponentKind, 'seven-segment' | 'cd4017' | 'cd4026' | 'esp32-s3'>
 
-export function isRigidModule(kind: ComponentKind): kind is RigidModuleKind {
+export function isRigidModule(kind: ToolKind): kind is RigidModuleKind {
   return kind === 'seven-segment' || kind === 'cd4017' || kind === 'cd4026' || kind === 'esp32-s3'
+}
+
+export function placementFootprintAt(kind: ComponentKind, point: Point, occupied: Set<string>): string[] | null {
+  const anchor = nearestHole(point, 20, isRigidModule(kind) ? undefined : occupied)
+  return anchor ? defaultPlacement(kind, anchor, occupied) : null
 }
 
 export function defaultPlacement(kind: ComponentKind, anchor: Hole, occupied: Set<string>): string[] | null {

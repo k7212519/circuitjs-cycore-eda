@@ -1,15 +1,16 @@
 import { AnnotationLayer, AnnotationToolbar } from './AnnotationTools'
 import { useAnnotationCanvas } from './useAnnotationCanvas'
 import { SensorLayer } from './SensorLayer'
-import { SENSOR_KINDS, SENSOR_MODELS, nearestSensorEndpoint, sensorBounds, sensorWireRoutes, type SensorKind } from '@/domain/sensors'
+import { SensorBody } from './SensorBody'
+import { SENSOR_KINDS, SENSOR_MODELS, nearestSensorEndpoint, sensorBounds, sensorOutsideBoard, sensorWireRoutes, type SensorKind } from '@/domain/sensors'
 import { Esp32S3Body } from './Esp32S3Body'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2, Minimize2, Pencil, Move, MousePointer2, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Circle, Group, Layer, Line, Path, Rect, Stage, Text } from 'react-konva'
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import {
-  BOARD_HEIGHT, BOARD_WIDTH, HOLE_PITCH, HOLE_RADIUS, HOLE_SLEEVE_RADIUS, defaultPinCount, defaultPlacement, halfTurnPins, holeById, holes, isRigidModule, isTwoPinComponent, nearestHole,
+  BOARD_HEIGHT, BOARD_WIDTH, HOLE_PITCH, HOLE_RADIUS, HOLE_SLEEVE_RADIUS, halfTurnPins, holeById, holes, isRigidModule, isTwoPinComponent, placementFootprintAt,
 } from '@/domain/board'
 import { occupiedHoles } from '@/domain/validation'
 import type {
@@ -513,14 +514,31 @@ function RigidModuleBody({ kind, points, rotation, selected, brightness }: {
   const cx = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2
   const cy = (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2
   const rotated = rotation === 180
-  const canonical = rotated ? points.map((p) => ({ x: 2 * cx - p.x, y: 2 * cy - p.y })) : points
-  return <Group x={cx} y={cy} offsetX={cx} offsetY={cy} rotation={rotated ? 180 : 0}>
-    {kind === 'esp32-s3' ? <Esp32S3Body points={canonical} selected={selected} />
-      : kind === 'seven-segment' ? <SevenSegmentBody points={canonical} selected={selected} brightness={brightness} />
-        : kind === 'cd4026' ? <Cd4026Body points={canonical} selected={selected} />
-          : <Cd4017Body points={canonical} selected={selected} />}
+  const sign = rotated ? -1 : 1
+  const local = points.map(p => ({ x: (p.x - cx) * sign, y: (p.y - cy) * sign }))
+  return <Group x={cx} y={cy} rotation={rotation}>
+    {kind === 'seven-segment'
+      ? <SevenSegmentBody points={local} selected={selected} brightness={brightness} />
+      : <StaticModule kind={kind} points={local} selected={selected} />}
   </Group>
 }
+
+// Cache in local coordinates so moving or rotating a preview reuses the drawing.
+// Live display segments are rendered separately to keep brightness responsive.
+const StaticModule = memo(function StaticModule({ kind, points, selected }: {
+  kind: ComponentKind; points: Point[]; selected: boolean
+}) {
+  const group = useRef<Konva.Group>(null)
+  useLayoutEffect(() => {
+    const node = group.current
+    if (!node) return
+    node.cache({ pixelRatio: 2, hitCanvasPixelRatio: 1 })
+    return () => { node.clearCache() }
+  }, [kind, points, selected])
+  const Body = kind === 'esp32-s3' ? Esp32S3Body : kind === 'cd4026' ? Cd4026Body : Cd4017Body
+  return <Group ref={group}><Body points={points} selected={selected} /></Group>
+}, (a, b) => a.kind === b.kind && a.selected === b.selected && a.points.length === b.points.length
+  && a.points.every((p, i) => p.x === b.points[i]?.x && p.y === b.points[i]?.y))
 
 function SevenSegmentBody({
   points,
@@ -720,7 +738,7 @@ function ComponentShape({
     <Group
       id={component.id}
       name="selectable"
-      listening={activeTool !== 'wire' && activeTool !== 'pan' && !placingSensor}
+      listening={activeTool !== 'wire' && activeTool !== 'pan' && !isRigidModule(activeTool) && !placingSensor}
       x={previewOffset?.x ?? 0}
       y={previewOffset?.y ?? 0}
       draggable
@@ -815,8 +833,11 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
   const boardGroupRef = useRef<Konva.Group>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [pointer, setPointer] = useState<Point | null>(null)
+  const [modulePreview, setModulePreview] = useState<{ footprint: string[]; blocked: boolean } | null>(null)
   const [panning, setPanning] = useState(false)
   const activeSensor = useWorkbenchStore(s => s.activeSensor)
+  const sensorRotation = useWorkbenchStore(s => s.sensorRotation)
+  const [lastSensorPosition, setLastSensorPosition] = useState<Point | null>(null)
   const connectionStart = useWorkbenchStore(s => s.connectionStart)
   const placeSensorAt = useWorkbenchStore(s => s.placeSensorAt)
   const [wireEndPreview, setWireEndPreview] = useState<{ wireId: string; end: 'from' | 'to'; point: Point } | null>(null)
@@ -855,17 +876,29 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
     ? { x: pendingStart.x + (pointer.x < pendingStart.x ? -2 : 2) * HOLE_PITCH, y: pendingStart.y }
     : pointer
   const renderedComponents = useMemo(() => orderComponentsForRendering(document.components), [document.components])
+  const moduleTool = isRigidModule(activeTool) ? activeTool : null
+  const previewSensor = activeSensor && pointer ? { id: 'preview', kind: activeSensor, position: pointer, rotation: sensorRotation } : null
+  const sensorBlocked = previewSensor && !sensorOutsideBoard(previewSensor)
+  const sensorPosition = sensorBlocked && lastSensorPosition ? lastSensorPosition : pointer
   const modulePreviewPoints = useMemo(() => {
-    if (activeTool === 'wire' || activeTool === 'select' || activeTool === 'pan' || !isRigidModule(activeTool) || !pointer) return null
-    const occupied = occupiedHoles(document)
-    const anchor = nearestHole(pointer, 20)
-    if (!anchor) return null
-    const footprint = defaultPlacement(activeTool, anchor, occupied)
-    const pins = footprint && placementRotation === 180 ? halfTurnPins(footprint) : footprint
-    if (!pins) return null
-    const resolved = pins.map((pin) => holeById.get(pin)).filter((hole): hole is NonNullable<typeof hole> => Boolean(hole))
-    return resolved.length === defaultPinCount(activeTool) ? resolved : null
-  }, [activeTool, document, pointer, placementRotation])
+    if (!modulePreview) return null
+    const { footprint } = modulePreview
+    const pins = placementRotation === 180 ? halfTurnPins(footprint) : footprint
+    return pins.map(pin => holeById.get(pin)!)
+  }, [modulePreview, placementRotation])
+
+  const updatePointer = (world: Point) => {
+    setPointer(world)
+    if (panRef.current) return
+    if (activeSensor && sensorOutsideBoard({ id: 'preview', kind: activeSensor, position: world, rotation: sensorRotation })) {
+      setLastSensorPosition(world)
+    }
+    if (!moduleTool) return
+    // Only the preview can reuse the last footprint. Clicks and drops validate the actual pointer.
+    const footprint = placementFootprintAt(moduleTool, world, occupiedHoles(document))
+    if (footprint) setModulePreview({ footprint, blocked: false })
+    else setModulePreview(previous => previous && !previous.blocked ? { ...previous, blocked: true } : previous)
+  }
 
   useEffect(() => {
     const container = containerRef.current
@@ -879,6 +912,14 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
   }, [])
 
   useEffect(() => useWorkbenchStore.subscribe((state, previous) => {
+    if (state.activeSensor !== previous.activeSensor) {
+      setLastSensorPosition(null)
+      setPointer(null)
+    }
+    if (state.activeTool !== previous.activeTool || state.document.components !== previous.document.components
+      || state.document.wires !== previous.document.wires || state.document.sensorWires !== previous.document.sensorWires) {
+      setModulePreview(null)
+    }
     if (state.annotationMode && !previous.annotationMode) {
       marqueeRef.current = null
       panRef.current = null
@@ -978,7 +1019,7 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
     const screen = stageRef.current?.getPointerPosition()
     if (!screen) return
     const world = toWorld(screen)
-    setPointer(world)
+    updatePointer(world)
     if (panRef.current) {
       const dx = screen.x - panRef.current.x
       const dy = screen.y - panRef.current.y
@@ -1124,7 +1165,13 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
       ref={containerRef}
       className={`canvas-shell tool-${activeTool} ${panning ? 'is-panning' : ''}`}
       onDrop={handleDrop}
-      onDragOver={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        event.preventDefault()
+        if (!moduleTool && !activeSensor) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        updatePointer(toWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }))
+      }}
+      data-placement-blocked={moduleTool ? !modulePreview || modulePreview.blocked : sensorBlocked}
       data-testid="breadboard-canvas"
       data-board-interaction="wheel-zoom,middle-pan"
       data-board-transform={`${viewport.x.toFixed(3)},${viewport.y.toFixed(3)},${viewport.scale.toFixed(5)}`}
@@ -1326,7 +1373,7 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
                   key={wire.id}
                   id={wire.id}
                   name="selectable"
-                  listening={activeTool !== 'wire' && activeTool !== 'pan' && !activeSensor}
+                  listening={activeTool !== 'wire' && activeTool !== 'pan' && !moduleTool && !activeSensor}
                   x={previewOffset?.x ?? 0}
                   y={previewOffset?.y ?? 0}
                   draggable
@@ -1396,9 +1443,15 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
 
             <SensorLayer isDark={isDark} pointer={pointer} selectionDrag={selectionDrag} onSelectionDrag={setSelectionDrag} />
 
-            {modulePreviewPoints ? (
+            {previewSensor && sensorPosition ? (
+              <Group x={sensorPosition.x} y={sensorPosition.y} opacity={0.7} listening={false}>
+                <SensorBody sensor={previewSensor} selected invalid={Boolean(sensorBlocked)} />
+              </Group>
+            ) : null}
+
+            {moduleTool && modulePreviewPoints ? (
               <Group opacity={0.72} listening={false}>
-                <RigidModuleBody kind={activeTool as ComponentKind} points={modulePreviewPoints} rotation={placementRotation} selected />
+                <RigidModuleBody kind={moduleTool} points={modulePreviewPoints} rotation={placementRotation} selected />
                 {modulePreviewPoints.map((point, index) => (
                   <Circle key={index} x={point.x} y={point.y} radius={5.5} stroke="#f5b83b" strokeWidth={1.8} />
                 ))}

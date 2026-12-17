@@ -28,21 +28,21 @@ async function setup(page: Page) {
   await page.getByTestId('part-menu-sensors').click()
 }
 
-test('offers all 13 external models, rejects board placement and renders a restorable gallery', async ({ page }, testInfo) => {
+test('offers all 17 external models, rejects board placement and renders a restorable gallery', async ({ page }, testInfo) => {
   await setup(page)
-  await expect(page.getByRole('group', { name: '芯片传感器模型类型' }).getByRole('button')).toHaveCount(15)
+  await expect(page.getByRole('group', { name: '芯片传感器模型类型' }).getByRole('button')).toHaveCount(19)
   await page.getByTestId('part-sensor-dht11').click()
   await clickWorld(page, { x: 300, y: 300 })
   await expect(page.getByLabel('放置选项').getByRole('heading', { name: '温湿度传感器' })).toBeVisible()
   for (const [index, kind] of PALETTE_SENSOR_KINDS.entries()) {
-    const point = index < 7 ? { x: 65 + index * 175, y: -170 } : { x: 90 + (index - 7) * 195, y: 820 }
+    const point = index >= 13 ? { x: index < 15 ? -140 : 1330, y: index % 2 ? 130 : 465 } : index < 7 ? { x: 65 + index * 175, y: -170 } : { x: 90 + (index - 7) * 195, y: 820 }
     await place(page, kind, point)
   }
-  await expect.poll(async () => (await saved(page))?.sensors?.length).toBe(13)
+  await expect.poll(async () => (await saved(page))?.sensors?.length).toBe(17)
   await page.getByRole('button', { name: '显示全部', exact: true }).click()
   await page.screenshot({ path: testInfo.outputPath('external-modules.png') })
   await page.reload()
-  await expect.poll(async () => (await saved(page))?.sensors?.length).toBe(13)
+  await expect.poll(async () => (await saved(page))?.sensors?.length).toBe(17)
   await clickWorld(page, { x: 65, y: -170 })
   await expect(page.getByLabel('属性与测量').getByText('仅模型，不参与仿真')).toBeVisible()
 })
@@ -83,6 +83,26 @@ test('connects board and module pins, edits routes, moves, reconnects and undoes
   await expect.poll(async () => (await saved(page))?.sensorWires?.length).toBe(2)
 })
 
+test('keeps the last external module preview outside the board when the pointer crosses onto it', async ({ page }) => {
+  await setup(page)
+  const board = page.getByTestId('breadboard-canvas')
+  const outside = await screen(page, { x: 300, y: -160 })
+  const inside = await screen(page, { x: 300, y: 300 })
+  const sample = () => page.screenshot({ clip: { x: outside.x - 6, y: outside.y - 6, width: 12, height: 12 } })
+  const empty = await sample()
+  await page.getByTestId('part-sensor-dht11').click()
+  await page.mouse.move(outside.x, outside.y)
+  await expect(board).toHaveAttribute('data-placement-blocked', 'false')
+  await expect.poll(async () => (await sample()).equals(empty)).toBe(false)
+  const visible = await sample()
+  await page.mouse.click(inside.x, inside.y)
+  await expect(board).toHaveAttribute('data-placement-blocked', 'true')
+  await expect(board).toHaveAttribute('data-selected-count', '0')
+  expect((await sample()).equals(visible)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await sample()).equals(empty)).toBe(true)
+})
+
 test('drag-drops a sensor from the palette and rotates it without touching the board', async ({ page }) => {
   await setup(page)
   const part = page.getByTestId('part-sensor-sg90'), target = await screen(page, { x: 600, y: -160 })
@@ -113,6 +133,7 @@ test('fans out three parallel wires and keeps adjusted paths separated', async (
     }
   }
   let doc = await saved(page)
+  expect(doc.sensorWires!.map(w => w.color)).toEqual(['#e34b43', '#36a568', '#277fdb'])
   assertSeparated(doc)
   await page.getByRole('button', { name: '选择模式', exact: true }).click()
   const points = sensorWirePoints(doc, doc.sensorWires![0]!)
@@ -124,10 +145,15 @@ test('fans out three parallel wires and keeps adjusted paths separated', async (
   await dragWorld(page, center, { x: center.x, y: center.y + 30 })
   await expect.poll(async () => (await saved(page))?.sensorWires?.[0]?.lanes?.length ?? 0).toBeGreaterThan(0)
   doc = await saved(page)
+  const adjusted = sensorWirePoints(doc, doc.sensorWires![0]!)
+  expect(adjusted).toHaveLength(points.length)
+  expect(adjusted[1]!.y).toBeCloseTo(center.y + 30, -1)
   assertSeparated(doc)
   await page.screenshot({ path: testInfo.outputPath('parallel-wire-adjusted.png') })
   await page.reload()
-  assertSeparated(await saved(page))
+  const restored = await saved(page)
+  expect(sensorWirePoints(restored, restored.sensorWires![0]!)).toEqual(adjusted)
+  assertSeparated(restored)
 })
 
 test('moves a module after editing GND without hooks and restores automatic routing', async ({ page }, testInfo) => {

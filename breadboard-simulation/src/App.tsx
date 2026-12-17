@@ -79,7 +79,7 @@ export default function App() {
     const isDark = theme === 'dark'
     globalThis.document.documentElement.dataset.theme = theme
     globalThis.document.body.classList.toggle('dark-mode', isDark)
-    globalThis.document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#171a18' : '#f4f3ea')
+    globalThis.document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#171a18' : '#ffffff')
     localStorage.setItem(THEME_KEY, String(isDark))
   }, [theme])
 

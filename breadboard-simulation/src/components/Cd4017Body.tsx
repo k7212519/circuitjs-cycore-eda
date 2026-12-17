@@ -28,7 +28,8 @@ export function ChipModuleBody({ points, selected, model }: ChipModuleBodyProps)
       {selected ? <Rect x={-halfWidth - 4} y={-halfHeight - 4} width={halfWidth * 2 + 8} height={halfHeight * 2 + 8} cornerRadius={10} stroke="#f5b83b" strokeWidth={2} /> : null}
       <Rect
         x={-halfWidth} y={-halfHeight} width={halfWidth * 2} height={halfHeight * 2}
-        cornerRadius={7} fill="#303633" stroke="#181d1b" strokeWidth={1.5}
+        cornerRadius={7} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 140, y: 115 }}
+        fillLinearGradientColorStops={[0, '#394d52', .45, '#24383c', 1, '#102228']} stroke="#181d1b" strokeWidth={1.5}
         shadowColor="#101512" shadowBlur={5} shadowOffsetY={3} shadowOpacity={0.3}
       />
       <Rect x={-halfWidth + 2} y={-halfHeight + 2} width={halfWidth * 2 - 4} height={halfHeight * 2 - 4} cornerRadius={6} stroke="#59615a" strokeWidth={0.6} opacity={0.7} />
@@ -41,16 +42,17 @@ export function ChipModuleBody({ points, selected, model }: ChipModuleBodyProps)
         const side = lower ? 1 : -1
         return (
           <Group key={index}>
-            <Line points={[x, y, x, side * 37, chipX, side * (chipHalfHeight + 7)]} stroke="#46504a" strokeWidth={1.2} />
-            <Rect x={chipX - 2.5} y={lower ? chipHalfHeight - 2 : -chipHalfHeight - 8} width={5} height={10} fill="#b6bbb5" stroke="#d9dcd6" strokeWidth={0.6} cornerRadius={0.8} />
-            <Circle x={x} y={y} radius={6.1} fill="#141a16" stroke={index === 0 ? '#d9b56b' : '#72796e'} strokeWidth={1.2} />
+            <Line points={[x, y, x, side * 37, chipX, side * (chipHalfHeight + 7)]} stroke="#557479" strokeWidth={1.2} />
+            <Rect x={chipX - 2.5} y={lower ? chipHalfHeight - 2 : -chipHalfHeight - 8} width={5} height={10} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 0, y: 10 }}
+              fillLinearGradientColorStops={[0, '#798993', .5, '#f6f5ed', 1, '#70818b']} stroke="#d9dcd6" strokeWidth={0.6} cornerRadius={0.8} />
+            <Circle x={x} y={y} radius={6.1} fill="#141a16" stroke={index === 0 ? '#ffce72' : '#a39b75'} strokeWidth={1.2} />
             <Circle x={x} y={y} radius={2.8} fill="#babfb3" />
             <Circle x={x - 0.7} y={y - 0.9} radius={1.2} fill="#ecede0" />
           </Group>
         )
       })}
 
-      <Rect x={-64} y={-chipHalfHeight} width={93} height={chipHalfHeight * 2} cornerRadius={3} fill="#111613" stroke="#070b08" strokeWidth={1.2} shadowColor="#000" shadowBlur={3} shadowOffsetY={2} shadowOpacity={0.35} />
+      <Rect x={-64} y={-chipHalfHeight} width={93} height={chipHalfHeight * 2} cornerRadius={3} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 0, y: 40 }} fillLinearGradientColorStops={[0, '#4c565c', .13, '#292e34', .85, '#16191e', 1, '#080b0e']} stroke="#070b08" strokeWidth={1.2} shadowColor="#000" shadowBlur={3} shadowOffsetY={2} shadowOpacity={0.35} />
       <Line points={[-61, -chipHalfHeight + 3, 26, -chipHalfHeight + 3]} stroke="#424943" strokeWidth={1} />
       <Circle x={-58} y={chipHalfHeight - 7} radius={2.1} fill="#9b9f91" />
       <Text x={-51} y={-4} width={70} text={model} fontFamily="monospace" fontSize={10} letterSpacing={0.7} fill="#d6dacd" align="center" />
@@ -86,7 +88,7 @@ export function ChipModuleBody({ points, selected, model }: ChipModuleBodyProps)
             width={16} text={String(index + 1)} align="center"
             fontFamily="monospace" fontSize={7} fontStyle={index === 0 ? 'bold' : 'normal'}
             fill={index === 0 ? '#f2cb7f' : '#c4cbbf'}
-            stroke="#303633" strokeWidth={1.8} fillAfterStrokeEnabled
+            stroke="#24383c" strokeWidth={1.8} fillAfterStrokeEnabled
           />
         ))}
       </Group>

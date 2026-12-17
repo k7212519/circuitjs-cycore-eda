@@ -1,7 +1,7 @@
 import { defaultAnnotationStyle, type Annotation, type AnnotationStyle, type AnnotationTool } from '@/domain/annotations'
-import { endpointKey, nearestSensorEndpoint, sensorEndpointUsed, sensorOutsideBoard, endpointPoint, type SensorKind, type WireEndpoint, type SensorWire, type ExternalSensor } from '@/domain/sensors'
+import { SENSOR_WIRE_COLORS, endpointKey, nearestSensorEndpoint, sensorEndpointUsed, sensorOutsideBoard, endpointPoint, type SensorKind, type WireEndpoint, type SensorWire, type ExternalSensor } from '@/domain/sensors'
 import { create } from 'zustand'
-import { halfTurnPins, defaultPlacement, holeById, isLegacyCd4017Footprint, isRigidModule, isTwoPinComponent, isValidButtonPinPair, legacyCd4017PlacementFromLowerPin, nearestHole, rigidModulePlacementFromLowerPin } from '@/domain/board'
+import { halfTurnPins, placementFootprintAt, holeById, isLegacyCd4017Footprint, isRigidModule, isTwoPinComponent, isValidButtonPinPair, legacyCd4017PlacementFromLowerPin, nearestHole, rigidModulePlacementFromLowerPin } from '@/domain/board'
 import { compactCd4017Footprints, createEmptyDocument, parseDocument } from '@/domain/document'
 import { occupiedHoles, validateDocument } from '@/domain/validation'
 import type {
@@ -71,6 +71,8 @@ interface WorkbenchState {
   placementRotation: 0 | 180
   rotatePlacement: () => void
   wireColor: string
+  autoSensorWireColor: boolean
+  setAutoSensorWireColor: (enabled: boolean) => void
   placementOptions: Record<ComponentKind, ComponentPlacementOptions>
   past: BreadboardDocument[]
   future: BreadboardDocument[]
@@ -107,6 +109,14 @@ interface WorkbenchState {
   setReadings: (readings: Record<string, SimulationReading>) => void
   setSimulationStatus: (status: SimulationStatus) => void
   toggleRunning: () => void
+}
+
+export function nextSensorWireColor(state: WorkbenchState): string {
+  if (!state.autoSensorWireColor) return state.wireColor
+  const wires = state.document.sensorWires ?? []
+  const previous = SENSOR_WIRE_COLORS.indexOf(wires.at(-1)?.color ?? '')
+  const next = previous < 0 ? wires.length : previous + 1
+  return SENSOR_WIRE_COLORS[next % SENSOR_WIRE_COLORS.length]!
 }
 
 function withDocument(
@@ -205,6 +215,8 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   placementRotation: 0,
   rotatePlacement: () => set((state) => ({ placementRotation: state.placementRotation === 0 ? 180 : 0 })),
   wireColor: '#f28c28',
+  autoSensorWireColor: true,
+  setAutoSensorWireColor: (autoSensorWireColor) => set({ autoSensorWireColor }),
   placementOptions: structuredClone(defaults),
   past: [],
   future: [],
@@ -258,10 +270,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   placeAt: (kind, point) => {
     const state = get()
-    const occupied = occupiedHoles(state.document)
-    const anchor = nearestHole(point, 20, isRigidModule(kind) ? new Set() : occupied)
-    if (!anchor) return false
-    const footprint = defaultPlacement(kind, anchor, occupied)
+    const footprint = placementFootprintAt(kind, point, occupiedHoles(state.document))
     const pins = footprint && isRigidModule(kind) && state.placementRotation === 180 ? halfTurnPins(footprint) : footprint
     if (!pins) return false
     const component: BreadboardComponent = {
@@ -331,7 +340,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       const wire = { id: id('wire'), from: from.holeId, to: endpoint.holeId, color: state.wireColor }
       set({ ...withDocument(state, document => { document.wires.push(wire) }), connectionStart: null, wireStart: null, selectedIds: [], activeTool: 'wire' })
     } else {
-      const wire: SensorWire = { id: id('sensor-wire'), from, to: endpoint, color: state.wireColor }
+      const wire: SensorWire = { id: id('sensor-wire'), from, to: endpoint, color: nextSensorWireColor(state) }
       set({ ...withDocument(state, document => { (document.sensorWires ??= []).push(wire) }), connectionStart: null, wireStart: null, selectedIds: [], activeTool: 'wire' })
     }
     return true

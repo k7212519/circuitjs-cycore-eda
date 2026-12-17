@@ -1,4 +1,4 @@
-import { SENSOR_MODELS, endpointLabel, endpointKey } from '@/domain/sensors'
+import { SENSOR_WIRE_COLORS, SENSOR_MODELS, endpointLabel, endpointKey } from '@/domain/sensors'
 import { ESP32_S3_PINS } from '@/domain/esp32s3'
 import { AlertTriangle, Cable, Gauge, RotateCw, Settings2, Trash2 } from 'lucide-react'
 import { boardPointLabel, isRigidModule } from '@/domain/board'
@@ -6,13 +6,12 @@ import { CD4017_PHYSICAL_PIN_NAMES } from '@/domain/cd4017'
 import { CD4026_PHYSICAL_PIN_NAMES } from '@/domain/cd4026'
 import { SEVEN_SEGMENT_PHYSICAL_PIN_NAMES } from '@/domain/sevenSegment'
 import type { ComponentKind, ComponentPlacementOptions, ResistorBandCount, ToolKind } from '@/domain/types'
-import { useWorkbenchStore } from '@/store/useWorkbenchStore'
+import { nextSensorWireColor, useWorkbenchStore } from '@/store/useWorkbenchStore'
 
 const names = {
   buzzer: '无源压电蜂鸣器', resistor: '电阻', capacitor: '电容', led: '发光二极管', diode: '二极管', switch: '开关', button: '按键', npn: 'NPN 三极管', pnp: 'PNP 三极管', 'seven-segment': '数码管', cd4017: 'CD4017', cd4026: 'CD4026', 'esp32-s3': 'ESP32-S3模型',
 }
 const toolNames: Record<Exclude<ToolKind, 'select' | 'pan'>, string> = { wire: '导线', ...names }
-const wireColors = ['#f28c28', '#e8b83f', '#277fbc', '#4a9b65']
 
 function compactEngineering(value: number, unit: string): string {
   const scales = [
@@ -79,6 +78,9 @@ function PlacementInspector({ tool }: { tool: Exclude<ToolKind, 'select' | 'pan'
   const placementOptions = useWorkbenchStore((state) => state.placementOptions)
   const updatePlacementOptions = useWorkbenchStore((state) => state.updatePlacementOptions)
   const wireColor = useWorkbenchStore((state) => state.wireColor)
+  const autoColor = useWorkbenchStore(state => state.autoSensorWireColor)
+  const setAutoColor = useWorkbenchStore(state => state.setAutoSensorWireColor)
+  const nextColor = useWorkbenchStore(nextSensorWireColor)
   const setWireColor = useWorkbenchStore((state) => state.setWireColor)
   const options = tool === 'wire' ? null : placementOptions[tool]
   const sevenSegmentCommonAnode = tool === 'seven-segment' && options?.variant === 'common-anode'
@@ -143,9 +145,14 @@ function PlacementInspector({ tool }: { tool: Exclude<ToolKind, 'select' | 'pan'
 
         {tool === 'wire' ? (
           <div className="option-group">
-            <div className="option-label"><span>导线颜色</span><code>{wireColor.toUpperCase()}</code></div>
+            <label className="sensor-color-cycle">
+              <input type="checkbox" checked={autoColor} onChange={event => setAutoColor(event.target.checked)} />
+              模块导线自动换色
+              {autoColor && <span aria-label="下一根模块导线颜色" style={{ backgroundColor: nextColor }} />}
+            </label>
+            <div className="option-label"><span>{autoColor ? '面包板导线颜色' : '导线颜色'}</span><code>{wireColor.toUpperCase()}</code></div>
             <div className="option-color-row">
-              {wireColors.map((color) => (
+              {SENSOR_WIRE_COLORS.map((color) => (
                 <button
                   key={color}
                   type="button"
@@ -249,12 +256,15 @@ export function Inspector() {
   const sensor = document.sensors?.find(s => s.id === singleSelectedId)
   const sensorWire = document.sensorWires?.find(w => w.id === singleSelectedId)
   if (activeSensor || sensor) {
-    const model = SENSOR_MODELS[activeSensor ?? sensor!.kind]
+    const kind = activeSensor ?? sensor!.kind
+    const model = SENSOR_MODELS[kind]
+    const pins = model.pins.map((name, pin) => ({ name, pin }))
+    if (kind === 'max98357a') pins.push(...pins.splice(-2).reverse())
     return <aside className="inspector panel" aria-label={activeSensor ? '放置选项' : '属性与测量'}>
       <div className="panel-heading"><span className="eyebrow">EXTERNAL MODULE</span><h2>{model.name}</h2><p>{model.model}</p></div>
       <div className="property-stack"><div className="fixed-component-spec chip-spec sensor-spec"><strong>仅模型，不参与仿真</strong><small>{activeSensor ? '在面包板外单击或拖放。空格旋转 90°。' : '拖动模块可自由移动，导线保持连接。使用导线工具连接引脚。'}</small></div>
         <button type="button" className="full-button" onClick={activeSensor ? rotateSensorPlacement : rotateSelected}><RotateCw size={15} />旋转 90° · {activeSensor ? sensorRotation : sensor!.rotation}°</button>
-        <div className="pin-table sensor-pin-table">{model.pins.map((name, pin) => {
+        <div className="pin-table sensor-pin-table">{pins.map(({ name, pin }) => {
           const key = sensor ? endpointKey({ type: 'sensor', sensorId: sensor.id, pin }) : ''
           const connection = document.sensorWires?.find(w => [w.from, w.to].some(e => endpointKey(e) === key))
           const other = connection ? endpointKey(connection.from) === key ? connection.to : connection.from : null

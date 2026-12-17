@@ -10,8 +10,8 @@ test('renders the 5V breadboard laboratory and drag-places a resistor', async ({
   await expect(page.getByText('BOARD POWER')).toHaveCount(0)
   await expect(page.getByText('BOARD / DUAL-830 MOD')).toHaveCount(0)
   await expect(page.getByText('WHEEL ZOOM · MMB PAN')).toHaveCount(0)
-  await expect(page.getByText('访客模式')).toBeVisible()
-  await expect(page.getByTitle('访客模式不能保存云项目')).toBeDisabled()
+  await expect(page.getByText('本地草稿 · 已保存')).toBeVisible()
+  await expect(page.getByTitle('保存到云端', { exact: true })).toBeEnabled()
 
   await page.getByTestId('part-resistor').click()
   const placementPanel = page.getByLabel('放置选项')
@@ -285,6 +285,10 @@ test('toggles and persists the color theme while reserving solver status width',
   await page.getByRole('button', { name: '切换到浅色模式' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(page.getByRole('button', { name: '切换到深色模式' })).toBeVisible()
+  for (const selector of ['.toolbar', '.palette', '.part-card', '.inspector', '.canvas-action-button']) {
+    await expect(page.locator(selector).first()).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  }
+  await expect(page.getByTestId('breadboard-canvas')).toHaveCSS('background-image', /rgb\(197, 199, 191\)/)
   await expect.poll(() => page.evaluate(() => localStorage.getItem('darkMode'))).toBe('false')
 
   await page.reload()

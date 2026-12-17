@@ -1,6 +1,6 @@
-import { SENSOR_KINDS, endpointPoint, endpointKey, sensorOutsideBoard } from './sensors'
+import { SENSOR_KINDS, endpointPoint, endpointKey, sensorBounds, sensorOutsideBoard } from './sensors'
 import { z } from 'zod'
-import { halfTurnPins, defaultPinCount, holeById, isLegacyCd4017Footprint, rigidModulePlacementFromLowerPin } from './board'
+import { BOARD_HEIGHT, BOARD_WIDTH, halfTurnPins, defaultPinCount, holeById, isLegacyCd4017Footprint, rigidModulePlacementFromLowerPin } from './board'
 import { occupiedHoles } from './validation'
 import type { SensorWire } from './sensors'
 import type { BreadboardDocument } from './types'
@@ -88,7 +88,19 @@ export function parseDocument(value: unknown): BreadboardDocument {
   }) }
   const ids = [...document.components, ...document.wires, ...(document.sensors ?? []), ...(document.sensorWires ?? [])].map(item => item.id)
   if (new Set(ids).size !== ids.length) throw new Error('项目包含重复对象 ID')
-  for (const sensor of document.sensors ?? []) if (!sensorOutsideBoard(sensor)) throw new Error('外置模块必须位于面包板外')
+  for (const sensor of document.sensors ?? []) {
+    if (sensorOutsideBoard(sensor)) continue
+    // Old speakers had bottom terminals. Only move the enclosure if the new
+    // side leads alone would intrude into the board clearance.
+    if (sensor.kind === 'speaker-3070') {
+      const body = sensorBounds(sensor, false), full = sensorBounds(sensor)
+      if (body.x + body.width <= -8) sensor.position.x -= full.x + full.width + 8
+      else if (body.x >= BOARD_WIDTH + 8) sensor.position.x += BOARD_WIDTH + 8 - full.x
+      else if (body.y + body.height <= -8) sensor.position.y -= full.y + full.height + 8
+      else if (body.y >= BOARD_HEIGHT + 8) sensor.position.y += BOARD_HEIGHT + 8 - full.y
+    }
+    if (!sensorOutsideBoard(sensor)) throw new Error('外置模块必须位于面包板外')
+  }
   const occupied = occupiedHoles({ ...document, sensorWires: [] })
   for (const wire of document.sensorWires ?? []) {
     if (wire.from.type === 'hole' && wire.to.type === 'hole') throw new Error('外置导线必须连接模块引脚')

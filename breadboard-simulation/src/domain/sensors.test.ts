@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyDocument, parseDocument, serializeDocument } from './document'
 import { BOARD_HEIGHT, BOARD_WIDTH, holeById } from './board'
 import { buildCircuitJsNetlist } from './netlist'
-import { PALETTE_SENSOR_KINDS, SENSOR_MODELS, MIN_PARALLEL_WIRE_GAP, cleanOrthogonalPoints, endpointPoint, roundedOrthogonalPath, sensorBounds, sensorOutsideBoard, sensorPinLocal, sensorPinPoint, sensorWirePoints, sensorWireRoutes, wireSegments, parallelConflict, wireSegmentHandles, moveWireLane, sensorPcbTop, type ExternalSensor, type SensorWire } from './sensors'
+import { PALETTE_SENSOR_KINDS, SENSOR_MODELS, MIN_PARALLEL_WIRE_GAP, cleanOrthogonalPoints, endpointPoint, roundedOrthogonalPath, sensorBounds, sensorOutsideBoard, sensorPinLocal, sensorPinPoint, sensorWirePoints, sensorWireRoutes, wireSegments, parallelConflict, wireSegmentHandles, moveWireLane, editWireSegment, sensorPcbTop, type ExternalSensor, type SensorWire } from './sensors'
 import type { Point } from './types'
 
 const orthogonal = (points: Point[]) => {
@@ -28,12 +28,54 @@ const sensor: ExternalSensor = { id: 's1', kind: 'dht11', position: { x: 220, y:
 const wire: SensorWire = { id: 'w1', from: { type: 'sensor', sensorId: 's1', pin: 1 }, to: { type: 'hole', holeId: 't-0-0-6' }, color: '#f28c28' }
 
 describe('external module geometry and persistence', () => {
-  it('defines all 13 models and both relay terminal banks from one catalog', () => {
-    expect(PALETTE_SENSOR_KINDS).toHaveLength(13)
-    expect(new Set(PALETTE_SENSOR_KINDS).size).toBe(13)
+  it('defines all 17 models and both relay terminal banks from one catalog', () => {
+    expect(PALETTE_SENSOR_KINDS).toHaveLength(17)
+    expect(new Set(PALETTE_SENSOR_KINDS).size).toBe(17)
+    expect(SENSOR_MODELS.potentiometer.pins).toEqual(['GND', 'VCC', 'OUT'])
     expect(SENSOR_MODELS.relay.pins).toEqual(['VCC', 'GND', 'IN', 'NC', 'COM', 'NO'])
     expect(sensorPinLocal({ kind: 'relay' }, 0).direction.y).toBe(1)
     expect(sensorPinLocal({ kind: 'relay' }, 3).direction.y).toBe(-1)
+  })
+  it('clears the board when restoring speakers with old bottom leads', () => {
+    const speaker = { ...sensor, kind: 'speaker-3070', position: { x: -99, y: 200 } }
+    const restored = parseDocument({ ...createEmptyDocument(), sensors: [speaker] })
+    expect(restored.sensors![0]!.position).toEqual({ x: -133, y: 200 })
+    expect(parseDocument(restored)).toEqual(restored)
+  })
+  it('routes the amplifier to the right-side speaker leads and preserves audio and LCD pin layouts', () => {
+    const amp = SENSOR_MODELS.max98357a
+    expect(sensorPinLocal({ kind: 'max98357a' }, amp.pins.indexOf('OUT−')).x).toBe(-13)
+    expect(sensorPinLocal({ kind: 'max98357a' }, amp.pins.indexOf('OUT+')).x).toBe(13)
+    expect(SENSOR_MODELS.st7789.pins).toEqual(['GND', 'VCC', 'SCL', 'SDA', 'RST', 'DC', 'CS', 'BL'])
+    const sensors: ExternalSensor[] = [
+      { id: 'amp', kind: 'max98357a', position: { x: 170, y: -160 }, rotation: 0 },
+      { id: 'sp', kind: 'speaker-3070', position: { x: 170, y: -360 }, rotation: 0 },
+      { id: 'mic', kind: 'inmp441', position: { x: 420, y: -350 }, rotation: 0 },
+      { id: 'lcd', kind: 'st7789', position: { x: 420, y: -145 }, rotation: 0 },
+    ]
+    const sensorWires = [0, 1].map<SensorWire>(pin => ({
+      id: 'audio-' + pin, color: '#ff4433',
+      from: { type: 'sensor', sensorId: 'amp', pin: 7 + pin }, to: { type: 'sensor', sensorId: 'sp', pin },
+    }))
+    const doc = { ...createEmptyDocument(), sensors, sensorWires }
+    expect(parseDocument(JSON.parse(serializeDocument(doc)))).toEqual(doc)
+    const paths = sensorWireRoutes(doc)
+    for (const i of [0, 1]) {
+      const path = paths.get('audio-' + i)!
+      noBacktracking(path)
+      expect(path.at(-2)!.x).toBeGreaterThan(path.at(-1)!.x)
+      expect(path.at(-1)!.x).toBeGreaterThan(sensors[1]!.position.x + 91)
+      expect(path.at(-1)!.y).toBe(sensors[1]!.position.y + (i === 0 ? -9 : 9))
+    }
+    for (const module of sensors) for (const rotation of [0, 90, 180, 270] as const) {
+      const rotated = { ...module, rotation }
+      SENSOR_MODELS[module.kind].pins.forEach((_, pin) => {
+        const p = sensorPinPoint(rotated, pin), bounds = sensorBounds(rotated, false)
+        expect(p.x < bounds.x || p.x > bounds.x + bounds.width || p.y < bounds.y || p.y > bounds.y + bounds.height).toBe(true)
+        const route = sensorWirePoints({ ...createEmptyDocument(), sensors: [rotated] }, { ...wire, from: { type: 'sensor', sensorId: module.id, pin } })
+        noBacktracking(route)
+      })
+    }
   })
   for (const rotation of [0, 90, 180, 270] as const) it(`routes board and module connections at ${rotation} degrees on all board sides`, () => {
     for (const position of [{ x: 300, y: -180 }, { x: 300, y: BOARD_HEIGHT + 180 }, { x: -200, y: 300 }, { x: BOARD_WIDTH + 200, y: 300 }]) {
@@ -95,6 +137,55 @@ describe('external module geometry and persistence', () => {
 })
 
 describe('parallel lanes and one handle per segment', () => {
+  it('uses a straight run for aligned terminals and at most two bends for a clear bundle', () => {
+    const module = { ...sensor, kind: 'hc-sr04' as const, position: { x: 207, y: -180 } }
+    const doc = { ...createEmptyDocument(), sensors: [module] }
+    const aligned = sensorWirePoints(doc, { ...wire, to: { type: 'hole', holeId: 't-0-0-9' } })
+    expect(aligned).toHaveLength(2)
+    const wires = [0, 1, 2, 3].map<SensorWire>(pin => ({
+      ...wire, id: String(pin), from: { type: 'sensor', pin, sensorId: sensor.id },
+      to: { type: 'hole', holeId: 't-0-0-' + (20 + pin) },
+    }))
+    const routes = sensorWireRoutes({ ...doc, sensorWires: wires })
+    for (const route of routes.values()) {
+      noBacktracking(route)
+      expect(route).toHaveLength(4)
+      expect(route[1]!.y).toBeLessThan(0)
+    }
+    expect(new Set([...routes.values()].map(route => route[1]!.y)).size).toBe(4)
+  })
+
+  for (const reverse of [false, true]) it(`slides and collapses a lane without adding turns after reload (reverse=${reverse})`, () => {
+    const w = reverse ? { ...wire, from: wire.to, to: wire.from } : { ...wire }
+    const doc = { ...createEmptyDocument(), sensors: [sensor], sensorWires: [w] }
+    for (const y of [-50, -35, 12, -80, -130, 102]) {
+      const routes = sensorWireRoutes(doc)
+      const edit = editWireSegment(doc, w, routes, 1, { x: 185, y })!
+      expect(edit.points).toHaveLength(y === 102 ? 3 : 4)
+      expect(edit.lanes).toEqual([{ axis: 'y', value: y === 102 ? 103 : Math.max(y, -90) }])
+      w.lanes = edit.lanes
+      const restored = parseDocument(JSON.parse(serializeDocument(doc)))
+      const result = sensorWireRoutes(restored).get(w.id)!
+      expect(result).toEqual(edit.points)
+      noBacktracking(result)
+    }
+  })
+
+  it('only moves adjacent corners and rejects an edit that would overlap a neighbor', () => {
+    const peer: SensorWire = { ...wire, id: 'peer', from: { type: 'sensor', sensorId: sensor.id, pin: 0 }, to: { type: 'hole', holeId: 't-0-0-4' } }
+    const doc = { ...createEmptyDocument(), sensors: [sensor], sensorWires: [wire, peer] }
+    const routes = sensorWireRoutes(doc)
+    const y = routes.get(peer.id)![1]!.y
+    expect(editWireSegment(doc, wire, routes, 1, { x: 190, y })).toBeNull()
+    const shifted = editWireSegment(doc, wire, routes, 2, { x: 260, y: 20 })!
+    expect(shifted.points).toHaveLength(5)
+    expect(shifted.points.slice(0, 2)).toEqual(routes.get(wire.id)!.slice(0, 2))
+    const saved = { ...wire, lanes: shifted.lanes }
+    const rerouted = sensorWireRoutes({ ...doc, sensorWires: [saved, peer] })
+    expect(rerouted.get(wire.id)).toEqual(shifted.points)
+    expect(rerouted.get(peer.id)).toEqual(routes.get(peer.id))
+  })
+
   it('keeps an edited horizontal lane without stale end corners after a two-unit move', () => {
     const module = { ...sensor }
     const ground: SensorWire = { ...wire, from: { type: 'sensor', sensorId: module.id, pin: 2 }, to: { type: 'hole', holeId: 't-0-0-0' } }
