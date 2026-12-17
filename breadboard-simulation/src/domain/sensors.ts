@@ -5,7 +5,7 @@ export const SENSOR_KINDS = ['dht11', 'hc-sr04', 'hc-sr501', 'light', 'sound', '
 export type SensorKind = typeof SENSOR_KINDS[number]
 export const PALETTE_SENSOR_KINDS: SensorKind[] = ['dht11', 'hc-sr04', 'obstacle', 'light', 'sound', 'thermistor', 'mq2', 'motor', 'sg90', 'traffic-light', 'relay', 'vibration', 'potentiometer', 'max98357a', 'inmp441', 'speaker-3070', 'st7789']
 export interface SensorModel { name: string; model: string; pins: string[]; width: number; height: number; color: string; headHeight?: number; topPins?: number }
-const unitsPerMm = HOLE_PITCH / 2.54
+const speakerUnitsPerMm = (HOLE_PITCH / 2.54) * (2 / 3)
 // Pin order is for the depicted breakout variant, viewed from the component side.
 export const SENSOR_MODELS: Record<SensorKind, SensorModel> = {
   dht11: { name: '温湿度传感器', model: 'DHT11 三针模块', pins: ['VCC', 'DATA', 'GND'], width: 66, height: 112, color: '#24568a' },
@@ -28,7 +28,7 @@ export const SENSOR_MODELS: Record<SensorKind, SensorModel> = {
   potentiometer: { name: '旋钮电位器', model: 'ROTARY POT', pins: ['GND', 'VCC', 'OUT'], width: 96, height: 110, color: '#285b43' },
   max98357a: { name: 'MAX98357A 放大器', model: 'MAX98357A · I²S', pins: ['LRC', 'BCLK', 'DIN', 'GAIN', 'SD', 'GND', 'VIN', 'OUT+', 'OUT−'], topPins: 2, width: 108, height: 100, color: '#61409c' },
   inmp441: { name: 'INMP441 麦克风', model: 'INMP441 · I²S MEMS', pins: ['L/R', 'WS', 'SCK', 'GND', 'VDD', 'SD'], width: 96, height: 96, color: '#583f96' },
-  'speaker-3070': { name: '扬声器', model: '3070 · 30 × 70 mm', pins: ['+', '−'], width: Math.round(70 * unitsPerMm), height: Math.round(30 * unitsPerMm), color: '#222930' },
+  'speaker-3070': { name: '扬声器', model: '3070 · 30 × 70 mm', pins: ['+', '−'], width: Math.round(70 * speakerUnitsPerMm), height: Math.round(30 * speakerUnitsPerMm), color: '#222930' },
   st7789: { name: 'ST7789 LCD 显示屏', model: 'ST7789 · 240 × 240 · SPI', pins: ['GND', 'VCC', 'SCL', 'SDA', 'RST', 'DC', 'CS', 'BL'], width: 166, height: 192, color: '#153c61' },
 }
 export interface ExternalSensor { id: string; kind: SensorKind; position: Point; rotation: 0 | 90 | 180 | 270 }

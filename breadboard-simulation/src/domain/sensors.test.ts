@@ -39,7 +39,7 @@ describe('external module geometry and persistence', () => {
   it('clears the board when restoring speakers with old bottom leads', () => {
     const speaker = { ...sensor, kind: 'speaker-3070', position: { x: -99, y: 200 } }
     const restored = parseDocument({ ...createEmptyDocument(), sensors: [speaker] })
-    expect(restored.sensors![0]!.position).toEqual({ x: -290, y: 200 })
+    expect(restored.sensors![0]!.position).toEqual({ x: -207.5, y: 200 })
     expect(parseDocument(restored)).toEqual(restored)
   })
   it('routes the amplifier to the right-side speaker leads and preserves audio and LCD pin layouts', () => {
