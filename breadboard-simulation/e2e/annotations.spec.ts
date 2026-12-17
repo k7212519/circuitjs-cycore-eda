@@ -170,6 +170,7 @@ test('captures release outside the canvas, cancels touch strokes for pinch and r
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
   await expect(board).toHaveAttribute('data-annotation-count', '1')
   await page.getByTitle('新建', { exact: true }).click()
+  await page.getByRole('button', { name: 'CYCORE实验板' }).click()
   await expect(board).toHaveAttribute('data-annotation-count', '0')
   await expect(board).toHaveAttribute('data-annotation-mode', 'false')
 })

@@ -6,6 +6,7 @@ import { Inspector } from '@/components/Inspector'
 import { Palette } from '@/components/Palette'
 import { ProjectDialog } from '@/components/ProjectDialog'
 import { Toolbar } from '@/components/Toolbar'
+import type { BoardId } from '@/domain/types'
 import { parseDocument, serializeDocument } from '@/domain/document'
 import { projectApi } from '@/services/api'
 import { requireCloudToken } from '@/services/auth'
@@ -131,7 +132,7 @@ export default function App() {
   useEffect(() => {
     if (!restoredWorkspaceRef.current) return
     restoredWorkspaceRef.current = false
-    queueMicrotask(() => setToast({ kind: 'ok', message: '已恢复上次的面包板工作区' }))
+    queueMicrotask(() => setToast({ kind: 'ok', message: '已恢复上次的工作区' }))
   }, [])
 
   useEffect(() => {
@@ -212,8 +213,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKey)
   }, [openCloudDialog, canvasFullscreen, deleteSelected, projectId, redo, saveMutation, setActiveTool, toggleCanvasFullscreen, undo])
 
-  const requestNew = () => {
-    if (!useWorkbenchStore.getState().dirty || window.confirm('新建项目会清空当前画布，未保存更改仍可从本地草稿恢复。继续吗？')) newProject()
+  const requestNew = (boardId: BoardId) => {
+    if (!useWorkbenchStore.getState().dirty || window.confirm('新建项目会替换当前画布，未保存的更改将丢失。继续吗？')) newProject(boardId)
   }
 
   return (

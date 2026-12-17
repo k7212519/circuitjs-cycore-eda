@@ -14,7 +14,7 @@ export interface Point {
 export interface Hole extends Point {
   id: string
   nodeId: string
-  region: 'terminal' | 'rail'
+  region: 'terminal' | 'rail' | 'header'
   zone?: number
   row?: number
   column: number
@@ -49,9 +49,12 @@ export interface ViewportState {
   scale: number
 }
 
+export const BOARD_IDS = ['dual-830-trimmed-v1', 'single-830-v1', 'esp32-s3-v1'] as const
+export type BoardId = typeof BOARD_IDS[number]
+
 export interface BreadboardDocument {
   schemaVersion: 1
-  boardId: 'dual-830-trimmed-v1'
+  boardId: BoardId
   projectName: string
   components: BreadboardComponent[]
   wires: BreadboardWire[]

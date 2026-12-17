@@ -1,6 +1,6 @@
 import { isSimulationComponent } from './simulation'
 import { endpointKey } from './sensors'
-import { holeById, isLegacyCd4017Footprint, isRigidModule } from './board'
+import { boards, isLegacyCd4017Footprint, isRigidModule } from './board'
 import { CD4017_PHYSICAL_PIN_NAMES, CD4017_REQUIRED_PHYSICAL_INDICES } from './cd4017'
 import { CD4026_PHYSICAL_PIN_NAMES, CD4026_REQUIRED_PHYSICAL_INDICES } from './cd4026'
 import type { BreadboardDocument, ValidationIssue } from './types'
@@ -34,6 +34,7 @@ export interface Connectivity {
 }
 
 export function buildConnectivity(document: BreadboardDocument): Connectivity {
+  const holeById = boards[document.boardId].byId
   const set = new DisjointSet()
   for (const hole of holeById.values()) set.add(hole.nodeId)
 
@@ -106,7 +107,7 @@ export function validateDocument(document: BreadboardDocument): ValidationIssue[
         targetId: component.id,
       })
     }
-    if (component.pins.some((pin) => !holeById.has(pin))) {
+    if (component.pins.some((pin) => !boards[document.boardId].byId.has(pin))) {
       issues.push({
         level: 'warning',
         code: 'FLOATING_PIN',

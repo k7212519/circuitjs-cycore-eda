@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test'
+
+test('new projects use the selected board and restore the USB-up ESP32', async ({ page }) => {
+  await page.goto('')
+  const canvas = page.getByTestId('breadboard-canvas')
+  const create = page.getByRole('button', { name: '新建', exact: true })
+  await expect(canvas).toHaveAttribute('data-board-id', 'dual-830-trimmed-v1')
+  await create.click()
+  const options = page.getByRole('group', { name: '新建项目' })
+  await expect(options.getByRole('button')).toHaveText(['CYCORE实验板', '普通实验板', '嵌入式芯片'])
+  await options.screenshot({ path: test.info().outputPath('menu.png') })
+  await page.keyboard.press('Escape')
+  await expect(create).toHaveAttribute('aria-expanded', 'false')
+  await create.click()
+  await page.getByRole('button', { name: '普通实验板' }).click()
+  await expect(canvas).toHaveAttribute('data-board-id', 'single-830-v1')
+  await create.click()
+  await page.getByRole('button', { name: '嵌入式芯片' }).click()
+  await expect(canvas).toHaveAttribute('data-board-id', 'esp32-s3-v1')
+  await expect(page.getByRole('heading', { name: '嵌入式芯片' })).toBeVisible()
+  await expect.poll(async () => {
+    const transform = (await canvas.getAttribute('data-board-transform'))!.split(',').map(Number)
+    const bounds = (await canvas.boundingBox())!
+    return 440 * transform[2]! / bounds.height
+  }).toBeGreaterThan(0.7)
+  await page.screenshot({ path: test.info().outputPath('embedded.png') })
+  await page.reload()
+  await expect(canvas).toHaveAttribute('data-board-id', 'esp32-s3-v1')
+  await create.click()
+  await page.getByRole('button', { name: 'CYCORE实验板' }).click()
+  await expect(canvas).toHaveAttribute('data-board-id', 'dual-830-trimmed-v1')
+})
+
+test('wires a sensor from the middle of an external ESP32 pin label', async ({ page }) => {
+  await page.goto('')
+  await page.getByRole('button', { name: '新建', exact: true }).click()
+  await page.getByRole('button', { name: '嵌入式芯片' }).click()
+  const canvas = page.getByTestId('breadboard-canvas')
+  await expect(canvas).toHaveAttribute('data-board-id', 'esp32-s3-v1')
+  await page.getByTestId('part-menu-sensors').click()
+  await page.getByTestId('part-sensor-dht11').click()
+  const [x, y, scale] = (await canvas.getAttribute('data-board-transform'))!.split(',').map(Number)
+  const click = (px: number, py: number) => canvas.click({ position: { x: x! + px * scale!, y: y! + py * scale! } })
+  await click(330, 140)
+  await expect(page.getByLabel('属性与测量').getByRole('heading', { name: '温湿度传感器' })).toBeVisible()
+  await page.getByTestId('part-wire').click()
+  await click(224, 213)
+  await click(330, 208)
+  await page.keyboard.press('Escape')
+  await page.mouse.move(20, 20)
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('cycore_breadboard_workspace_v1') ?? '{}')
+    return saved.document?.sensorWires?.[0]?.from?.holeId
+  })).toBe('esp-J1-11')
+  await page.screenshot({ path: test.info().outputPath('wired.png') })
+})

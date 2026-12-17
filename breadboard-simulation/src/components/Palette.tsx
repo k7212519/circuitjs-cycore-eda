@@ -135,6 +135,7 @@ function CircuitGlyph({ kind, color }: { kind: GlyphKind; color?: string }) {
 
 export function Palette() {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
+  const embedded = useWorkbenchStore(s => s.document.boardId === 'esp32-s3-v1')
   const activeSensor = useWorkbenchStore(s => s.activeSensor)
   const chooseSensor = useWorkbenchStore(s => s.chooseSensor)
   const activeTool = useWorkbenchStore((state) => state.activeTool)
@@ -166,7 +167,7 @@ export function Palette() {
   return (
     <aside className="palette panel palette-menu" aria-label="元器件库">
       <div className="parts-list">
-        {directItems.map(({ kind, label, glyph }, index) => (
+        {directItems.filter(item => !embedded || item.kind === 'wire').map(({ kind, label, glyph }, index) => (
           <button
             key={kind}
             type="button"
@@ -183,7 +184,7 @@ export function Palette() {
           </button>
         ))}
 
-        {menus.map(({ id, label, glyph, children }, menuIndex) => {
+        {!embedded && menus.map(({ id, label, glyph, children }, menuIndex) => {
           const expanded = openMenu === id
           const active = children.some(childIsActive)
           return (
@@ -228,12 +229,14 @@ export function Palette() {
             <span className="part-icon"><CircuitGlyph kind="chip" /></span><span className="part-copy"><strong>芯片传感器模型</strong></span><ChevronDown size={15} />
           </button>
           {openMenu === 'sensors' && <div className="part-sublist" id="parts-submenu-sensors" role="group" aria-label="芯片传感器模型类型">
+            {!embedded && <>
             <button type="button" className={`part-subitem ${childIsActive(esp32Model) ? 'is-active' : ''}`} data-testid="part-sensor-esp32-s3" draggable onClick={() => chooseChild(esp32Model)} onDragStart={event => startDrag(event, esp32Model.tool, esp32Model)}>
               <span className="subitem-mark"><CircuitGlyph kind={esp32Model.glyph} /></span><span><strong>{esp32Model.label}</strong></span>
             </button>
             <button type="button" className={`part-subitem ${childIsActive(buzzerModel) ? 'is-active' : ''}`} data-testid="part-sensor-buzzer" draggable onClick={() => chooseChild(buzzerModel)} onDragStart={event => startDrag(event, buzzerModel.tool, buzzerModel)}>
               <span className="subitem-mark"><CircuitGlyph kind={buzzerModel.glyph} /></span><span><strong>{buzzerModel.label}</strong></span>
             </button>
+            </>}
             {PALETTE_SENSOR_KINDS.map(kind => <button key={kind} type="button" className={`part-subitem ${activeSensor === kind ? 'is-active' : ''}`} data-testid={`part-sensor-${kind}`} draggable onClick={() => chooseSensor(kind)} onDragStart={event => { event.dataTransfer.setData('application/x-breadboard-sensor', kind); event.dataTransfer.effectAllowed = 'copy'; chooseSensor(kind) }}>
               <span className="subitem-mark"><CircuitGlyph kind="chip" /></span><span><strong>{SENSOR_MODELS[kind].name}</strong></span>
             </button>)}

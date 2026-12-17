@@ -3,6 +3,7 @@ import { useAnnotationCanvas } from './useAnnotationCanvas'
 import { SensorLayer } from './SensorLayer'
 import { SensorBody } from './SensorBody'
 import { SENSOR_KINDS, SENSOR_MODELS, nearestSensorEndpoint, sensorBounds, sensorOutsideBoard, sensorWireRoutes, type SensorKind } from '@/domain/sensors'
+import { ESP32_S3_PINS } from '@/domain/esp32s3'
 import { Esp32S3Body } from './Esp32S3Body'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2, Minimize2, Pencil, Move, MousePointer2, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
@@ -10,50 +11,15 @@ import { Circle, Group, Layer, Line, Path, Rect, Stage, Text } from 'react-konva
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import {
-  BOARD_HEIGHT, BOARD_WIDTH, HOLE_PITCH, HOLE_RADIUS, HOLE_SLEEVE_RADIUS, halfTurnPins, holeById, holes, isRigidModule, isTwoPinComponent, placementFootprintAt,
+  boards, espBodyPoints, espPadBounds, espUsbOrigin, HOLE_PITCH, HOLE_RADIUS, HOLE_SLEEVE_RADIUS, halfTurnPins, holeById, isRigidModule, isTwoPinComponent, placementFootprintAt,
 } from '@/domain/board'
 import { occupiedHoles } from '@/domain/validation'
 import type {
-  BreadboardComponent, ComponentKind, ComponentPlacementOptions, ComponentVariant, DiodeVariant, Point, ResistorBandCount, TwoPinComponentKind,
+  BoardId, BreadboardComponent, ComponentKind, ComponentPlacementOptions, ComponentVariant, DiodeVariant, Point, ResistorBandCount, TwoPinComponentKind,
 } from '@/domain/types'
 import { useWorkbenchStore } from '@/store/useWorkbenchStore'
 import { Cd4017Body, Cd4026Body } from './Cd4017Body'
 
-const terminalHoles = holes.filter((hole) => hole.region === 'terminal')
-const railHoles = holes.filter((hole) => hole.region === 'rail')
-const boardInset = 8
-const boardJoinY = BOARD_HEIGHT / 2
-const terminalMinX = Math.min(...terminalHoles.map((hole) => hole.x))
-const terminalMaxX = Math.max(...terminalHoles.map((hole) => hole.x))
-const terminalZoneMinYs = Array.from({ length: 4 }, (_, zone) => (
-  Math.min(...terminalHoles.filter((hole) => hole.zone === zone).map((hole) => hole.y))
-))
-const terminalZonePadding = 14
-const terminalZoneHeight = 4 * HOLE_PITCH + terminalZonePadding * 2
-const terminalTrenchCenters = [0, 2].map((upperZone) => {
-  const upperEdge = (terminalZoneMinYs[upperZone] ?? 0) + terminalZoneHeight - terminalZonePadding
-  const lowerEdge = (terminalZoneMinYs[upperZone + 1] ?? 0) - terminalZonePadding
-  return (upperEdge + lowerEdge) / 2
-})
-const boardFill = '#e8e8df'
-const terminalTrenchFill = '#aeb4ae'
-const terminalTrenchHalfHeight = 7
-const railLineStart = Math.min(...railHoles.map((hole) => hole.x))
-const railLineEnd = Math.max(...railHoles.map((hole) => hole.x))
-const railLineOffset = 14
-const railLineOverhang = 12
-const railPolarityFontSize = 28
-const railPolarityLabelOffset = 17
-const railPolarityLabelWidth = 24
-const railRowY = (side: 'top' | 'bottom', polarity: 'positive' | 'negative') => (
-  railHoles.find((hole) => hole.side === side && hole.polarity === polarity)?.y ?? 0
-)
-const railRows = {
-  topPositive: railRowY('top', 'positive'),
-  topNegative: railRowY('top', 'negative'),
-  bottomPositive: railRowY('bottom', 'positive'),
-  bottomNegative: railRowY('bottom', 'negative'),
-}
 const componentLeadWidth = 4
 const uprightLeadShorten = 5
 const wireWidth = 5
@@ -869,6 +835,8 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
   const canUndo = useWorkbenchStore((state) => (state.annotationMode ? state.annotationPast : state.past).length > 0)
   const canRedo = useWorkbenchStore((state) => (state.annotationMode ? state.annotationFuture : state.future).length > 0)
 
+  const { width: boardWidth, height: boardHeight, sideExtension } = boards[document.boardId]
+  const embedded = document.boardId === 'esp32-s3-v1'
   const viewport = document.viewport
   const pendingHoleId = activeTool === 'wire' ? wireStart : componentStart
   const pendingStart = pendingHoleId ? holeById.get(pendingHoleId) : undefined
@@ -878,7 +846,7 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
   const renderedComponents = useMemo(() => orderComponentsForRendering(document.components), [document.components])
   const moduleTool = isRigidModule(activeTool) ? activeTool : null
   const previewSensor = activeSensor && pointer ? { id: 'preview', kind: activeSensor, position: pointer, rotation: sensorRotation } : null
-  const sensorBlocked = previewSensor && !sensorOutsideBoard(previewSensor)
+  const sensorBlocked = previewSensor && !sensorOutsideBoard(previewSensor, document.boardId)
   const sensorPosition = sensorBlocked && lastSensorPosition ? lastSensorPosition : pointer
   const modulePreviewPoints = useMemo(() => {
     if (!modulePreview) return null
@@ -890,12 +858,12 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
   const updatePointer = (world: Point) => {
     setPointer(world)
     if (panRef.current) return
-    if (activeSensor && sensorOutsideBoard({ id: 'preview', kind: activeSensor, position: world, rotation: sensorRotation })) {
+    if (activeSensor && sensorOutsideBoard({ id: 'preview', kind: activeSensor, position: world, rotation: sensorRotation }, document.boardId)) {
       setLastSensorPosition(world)
     }
     if (!moduleTool) return
     // Only the preview can reuse the last footprint. Clicks and drops validate the actual pointer.
-    const footprint = placementFootprintAt(moduleTool, world, occupiedHoles(document))
+    const footprint = placementFootprintAt(moduleTool, world, occupiedHoles(document), document.boardId)
     if (footprint) setModulePreview({ footprint, blocked: false })
     else setModulePreview(previous => previous && !previous.blocked ? { ...previous, blocked: true } : previous)
   }
@@ -950,28 +918,28 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
     if (isFullscreen) return
     if (size.width <= 0 || size.height <= 0) return
     if (viewport.x !== 0 || viewport.y !== 0 || viewport.scale !== 1) return
-    const scale = Math.min(1, (size.width - 32) / BOARD_WIDTH, (size.height - 48) / BOARD_HEIGHT)
+    const scale = Math.min(embedded ? maxViewportScale : 1, (size.width - 32) / (boardWidth + 2 * sideExtension), (size.height - (embedded ? 144 : 48)) / boardHeight)
     if (!Number.isFinite(scale) || scale <= 0) return
     setViewport({
       scale,
-      x: (size.width - BOARD_WIDTH * scale) / 2,
-      y: (size.height - BOARD_HEIGHT * scale) / 2,
+      x: (size.width - boardWidth * scale) / 2,
+      y: (size.height - boardHeight * scale) / 2,
     })
-  }, [isFullscreen, setViewport, size.height, size.width, viewport.scale, viewport.x, viewport.y])
+  }, [boardWidth, boardHeight, sideExtension, embedded, isFullscreen, setViewport, size.height, size.width, viewport.scale, viewport.x, viewport.y])
 
   useLayoutEffect(() => {
     if (!isFullscreen || !containerRef.current) return
     // Measure the expanded layout directly, before ResizeObserver updates size.
     const { width, height } = containerRef.current.getBoundingClientRect()
     // Symmetric margins keep the board centered and clear of the bottom controls.
-    const scale = Math.min(maxViewportScale, (width - 48) / BOARD_WIDTH, (height - 128) / BOARD_HEIGHT)
+    const scale = Math.min(maxViewportScale, (width - 48) / (boardWidth + 2 * sideExtension), (height - (embedded ? 144 : 128)) / boardHeight)
     if (!Number.isFinite(scale) || scale <= 0) return
     setViewport({
       scale,
-      x: (width - BOARD_WIDTH * scale) / 2,
-      y: (height - BOARD_HEIGHT * scale) / 2,
+      x: (width - boardWidth * scale) / 2,
+      y: (height - boardHeight * scale) / 2,
     })
-  }, [isFullscreen, setViewport])
+  }, [boardWidth, boardHeight, sideExtension, embedded, isFullscreen, setViewport])
 
   const toWorld = (screen: Point): Point => ({
     x: (screen.x - viewport.x) / viewport.scale,
@@ -1102,7 +1070,7 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
   }
 
   const showAll = () => {
-    const bounds = [{ x: 0, y: 0, width: BOARD_WIDTH, height: BOARD_HEIGHT }, ...(document.sensors ?? []).map(s => sensorBounds(s))]
+    const bounds = [{ x: -sideExtension, y: 0, width: boardWidth + 2 * sideExtension, height: boardHeight, sideExtension }, ...(document.sensors ?? []).map(s => sensorBounds(s))]
     for (const points of sensorWireRoutes(document).values()) for (const p of points) bounds.push({ ...p, width: 0, height: 0 })
     const left = Math.min(...bounds.map(b => b.x)) - 32, top = Math.min(...bounds.map(b => b.y)) - 48
     const right = Math.max(...bounds.map(b => b.x + b.width)) + 32, bottom = Math.max(...bounds.map(b => b.y + b.height)) + 48
@@ -1155,11 +1123,6 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
     else placeAt(kind, point)
   }
 
-  const columnLabels = useMemo(() => Array.from({ length: 63 }, (_, index) => index).filter((index) => index === 0 || (index + 1) % 5 === 0), [])
-  const columnLabelFontSize = 10
-  const columnLabelTopY = (terminalZoneMinYs[0] ?? 0) - 26
-  const columnLabelBottomY = BOARD_HEIGHT - columnLabelTopY - columnLabelFontSize
-
   return (
     <main
       ref={containerRef}
@@ -1172,6 +1135,7 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
         updatePointer(toWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }))
       }}
       data-placement-blocked={moduleTool ? !modulePreview || modulePreview.blocked : sensorBlocked}
+      data-board-id={document.boardId}
       data-testid="breadboard-canvas"
       data-board-interaction="wheel-zoom,middle-pan"
       data-board-transform={`${viewport.x.toFixed(3)},${viewport.y.toFixed(3)},${viewport.scale.toFixed(5)}`}
@@ -1262,93 +1226,7 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
         >
         <Layer listening={!annotationMode}>
           <Group ref={boardGroupRef} x={viewport.x} y={viewport.y} scaleX={viewport.scale} scaleY={viewport.scale}>
-            <Rect x={boardInset} y={boardInset} width={BOARD_WIDTH - boardInset * 2} height={BOARD_HEIGHT - boardInset * 2} cornerRadius={12} fill={boardFill} stroke="#7f8981" strokeWidth={2} shadowColor="#000" shadowBlur={28} shadowOpacity={0.45} shadowOffsetY={12} />
-
-            {[0, 1, 2, 3].map((zone) => {
-              const minY = terminalZoneMinYs[zone] ?? 0
-              return (
-                <Rect
-                  key={zone}
-                  x={terminalMinX - terminalZonePadding}
-                  y={minY - terminalZonePadding}
-                  width={terminalMaxX - terminalMinX + terminalZonePadding * 2}
-                  height={terminalZoneHeight}
-                  cornerRadius={8}
-                  fill={zone % 2 ? '#dedfd8' : '#e4e5de'}
-                  stroke="#b9beb7"
-                />
-              )
-            })}
-
-            {terminalTrenchCenters.map((centerY, index) => (
-              <Rect
-                key={`terminal-trench-${index}`}
-                x={boardInset + 1}
-                y={centerY - terminalTrenchHalfHeight}
-                width={BOARD_WIDTH - (boardInset + 1) * 2}
-                height={terminalTrenchHalfHeight * 2}
-                fill={terminalTrenchFill}
-                listening={false}
-              />
-            ))}
-
-            <Line
-              points={[boardInset, boardJoinY, BOARD_WIDTH - boardInset, boardJoinY]}
-              stroke="#899189"
-              strokeWidth={2}
-              opacity={0.9}
-              shadowColor="#5f675f"
-              shadowBlur={2}
-              shadowOpacity={0.45}
-              listening={false}
-            />
-            <Line
-              points={[boardInset, boardJoinY + 2, BOARD_WIDTH - boardInset, boardJoinY + 2]}
-              stroke="#f6f6ee"
-              strokeWidth={1}
-              opacity={0.72}
-              listening={false}
-            />
-
-            <Line points={[railLineStart - railLineOverhang, railRows.topNegative - railLineOffset, railLineEnd + railLineOverhang, railRows.topNegative - railLineOffset]} stroke="#315fae" strokeWidth={4} lineCap="round" />
-            <Line points={[railLineStart - railLineOverhang, railRows.topPositive + railLineOffset, railLineEnd + railLineOverhang, railRows.topPositive + railLineOffset]} stroke="#dd3d37" strokeWidth={4} lineCap="round" />
-            <Line points={[railLineStart - railLineOverhang, railRows.bottomNegative - railLineOffset, railLineEnd + railLineOverhang, railRows.bottomNegative - railLineOffset]} stroke="#315fae" strokeWidth={4} lineCap="round" />
-            <Line points={[railLineStart - railLineOverhang, railRows.bottomPositive + railLineOffset, railLineEnd + railLineOverhang, railRows.bottomPositive + railLineOffset]} stroke="#dd3d37" strokeWidth={4} lineCap="round" />
-            {[
-              { x: railLineStart - 50, align: 'right' as const },
-              { x: railLineEnd + 26, align: 'left' as const },
-            ].map((edge) => (
-              <Group key={edge.align} listening={false}>
-                <Text x={edge.x} y={railRows.topPositive - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="+" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#c52d2a" />
-                <Text x={edge.x} y={railRows.topNegative - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="-" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#28569e" />
-                <Text x={edge.x} y={railRows.bottomPositive - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="+" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#c52d2a" />
-                <Text x={edge.x} y={railRows.bottomNegative - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="-" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#28569e" />
-              </Group>
-            ))}
-
-            {[columnLabelTopY, columnLabelBottomY].map((labelY, rowIndex) => (
-              <Group key={rowIndex === 0 ? 'column-labels-top' : 'column-labels-bottom'} listening={false}>
-                {columnLabels.map((column) => (
-                  <Text key={column} x={terminalMinX - 10 + column * HOLE_PITCH} y={labelY} width={20} align="center" text={String(column + 1)} fontFamily="monospace" fontSize={columnLabelFontSize} fill="#7e8881" />
-                ))}
-              </Group>
-            ))}
-            {['A', 'B', 'C', 'D'].map((zone, index) => (
-              <Text key={zone} x={8} y={(terminalZoneMinYs[index] ?? 0) + 28} width={12} align="center" text={zone} fontFamily="monospace" fontStyle="bold" fontSize={12} fill="#657069" />
-            ))}
-
-            {railHoles.map((hole) => (
-              <Group key={hole.id} x={hole.x} y={hole.y} listening={false}>
-                <Circle radius={HOLE_SLEEVE_RADIUS} fill="#aeb3ac" />
-                <Circle radius={HOLE_RADIUS} fill="#3d4641" shadowColor="#000" shadowBlur={2} shadowOpacity={0.34} />
-              </Group>
-            ))}
-            {terminalHoles.map((hole) => (
-              <Group key={hole.id} x={hole.x} y={hole.y} listening={false}>
-                <Circle radius={HOLE_SLEEVE_RADIUS} fill="#b4b9b2" />
-                <Circle radius={HOLE_RADIUS} fill="#3b433f" shadowColor="#000" shadowBlur={2} shadowOpacity={0.32} />
-              </Group>
-            ))}
+            <ProjectBoard boardId={document.boardId} />
 
             {document.wires.map((wire) => {
               const from = holeById.get(wire.from)
@@ -1489,10 +1367,10 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
       ) : null}
       {activeTool !== 'select' || activeSensor ? (
         <div className="active-tool-toast">
-          <strong>{activeSensor ? `在面包板外放置 ${SENSOR_MODELS[activeSensor].name}` : activeTool === 'pan'
+          <strong>{activeSensor ? `在${embedded ? '开发板' : '面包板'}外放置 ${SENSOR_MODELS[activeSensor].name}` : activeTool === 'pan'
             ? '拖动画布'
             : activeTool === 'wire'
-            ? (connectionStart ? '选择终点孔或模块引脚' : '选择起点孔或模块引脚')
+            ? (embedded ? (connectionStart ? '选择终点引脚' : '选择起点引脚') : (connectionStart ? '选择终点孔或模块引脚' : '选择起点孔或模块引脚'))
             : activeTool === 'select' ? '' : isTwoPinComponent(activeTool)
               ? (componentStart ? `拖到 ${componentName(activeTool)} 终点孔` : `选择 ${componentName(activeTool)} 起点孔`)
               : `放置 ${componentName(activeTool)}`}</strong>
@@ -1503,3 +1381,157 @@ export function BreadboardCanvas({ isDark, isFullscreen, onToggleFullscreen }: {
     </main>
   )
 }
+
+// The board is static across pointer moves, zoom changes and wire edits.
+const ProjectBoard = memo(function ProjectBoard({ boardId }: { boardId: BoardId }) {
+  if (boardId === 'esp32-s3-v1') {
+    return <Group listening={false}>
+      <Group y={espUsbOrigin} rotation={-90}>
+        <Esp32S3Body points={espBodyPoints} selected={false} />
+      </Group>
+      {boards[boardId].holes.map(pin => {
+        const pad = espPadBounds(pin)
+        const { name } = ESP32_S3_PINS[pin.column]!
+        const power = name === '3V3' || name === '5V'
+        const fill = power ? '#823b37' : name === 'GND' ? '#303940' : '#214e4b'
+        const stroke = power ? '#ef9889' : name === 'GND' ? '#98a6ad' : '#77b9ae'
+        const edge = pin.x < 0 ? 0 : boards[boardId].width
+        return <Group key={pin.id}>
+          <Line points={[edge, pin.y, pin.x, pin.y]} stroke={stroke} strokeWidth={1.2} />
+          <Rect {...pad} cornerRadius={2} stroke={stroke} strokeWidth={0.8} fill={fill} />
+          <Text {...pad} text={name} align="center" verticalAlign="middle" fontFamily="monospace"
+            fontStyle="bold" fontSize={10} fill="#fff" />
+        </Group>
+      })}
+    </Group>
+  }
+  const dual = boardId === 'dual-830-trimmed-v1'
+  const { width, height, terminals: terminalHoles, rails: railHoles } = boards[boardId]
+  const boardInset = 8
+  const boardJoinY = height / 2
+  const terminalMinX = Math.min(...terminalHoles.map((hole) => hole.x))
+  const terminalMaxX = Math.max(...terminalHoles.map((hole) => hole.x))
+  const terminalZoneMinYs = Array.from({ length: dual ? 4 : 2 }, (_, zone) => (
+    Math.min(...terminalHoles.filter((hole) => hole.zone === zone).map((hole) => hole.y))
+  ))
+  const terminalZonePadding = 14
+  const terminalZoneHeight = 4 * HOLE_PITCH + terminalZonePadding * 2
+  const terminalTrenchCenters = (dual ? [0, 2] : [0]).map((upperZone) => {
+    const upperEdge = (terminalZoneMinYs[upperZone] ?? 0) + terminalZoneHeight - terminalZonePadding
+    const lowerEdge = (terminalZoneMinYs[upperZone + 1] ?? 0) - terminalZonePadding
+    return (upperEdge + lowerEdge) / 2
+  })
+  const boardFill = '#e8e8df'
+  const terminalTrenchFill = '#aeb4ae'
+  const terminalTrenchHalfHeight = 7
+  const railLineStart = Math.min(...railHoles.map((hole) => hole.x))
+  const railLineEnd = Math.max(...railHoles.map((hole) => hole.x))
+  const railLineOffset = 14
+  const railLineOverhang = 12
+  const railPolarityFontSize = 28
+  const railPolarityLabelOffset = 17
+  const railPolarityLabelWidth = 24
+  const railRowY = (side: 'top' | 'bottom', polarity: 'positive' | 'negative') => (
+    railHoles.find((hole) => hole.side === side && hole.polarity === polarity)?.y ?? 0
+  )
+  const railRows = {
+    topPositive: railRowY('top', 'positive'),
+    topNegative: railRowY('top', 'negative'),
+    bottomPositive: railRowY('bottom', 'positive'),
+    bottomNegative: railRowY('bottom', 'negative'),
+  }
+  const columnLabels = Array.from({ length: 63 }, (_, index) => index).filter((index) => index === 0 || (index + 1) % 5 === 0)
+  const columnLabelFontSize = 10
+  const columnLabelTopY = (terminalZoneMinYs[0] ?? 0) - 26
+  const columnLabelBottomY = height - columnLabelTopY - columnLabelFontSize
+  return <Group listening={false}>
+    <Rect x={boardInset} y={boardInset} width={width - boardInset * 2} height={height - boardInset * 2} cornerRadius={12} fill={boardFill} stroke="#7f8981" strokeWidth={2} shadowColor="#000" shadowBlur={28} shadowOpacity={0.45} shadowOffsetY={12} />
+
+    {terminalZoneMinYs.map((minY, zone) => {
+      return (
+        <Rect
+          key={zone}
+          x={terminalMinX - terminalZonePadding}
+          y={minY - terminalZonePadding}
+          width={terminalMaxX - terminalMinX + terminalZonePadding * 2}
+          height={terminalZoneHeight}
+          cornerRadius={8}
+          fill={zone % 2 ? '#dedfd8' : '#e4e5de'}
+          stroke="#b9beb7"
+        />
+      )
+    })}
+
+    {terminalTrenchCenters.map((centerY, index) => (
+      <Rect
+        key={`terminal-trench-${index}`}
+        x={boardInset + 1}
+        y={centerY - terminalTrenchHalfHeight}
+        width={width - (boardInset + 1) * 2}
+        height={terminalTrenchHalfHeight * 2}
+        fill={terminalTrenchFill}
+        listening={false}
+      />
+    ))}
+
+    {dual && <>
+      <Line
+        points={[boardInset, boardJoinY, width - boardInset, boardJoinY]}
+        stroke="#899189"
+        strokeWidth={2}
+        opacity={0.9}
+        shadowColor="#5f675f"
+        shadowBlur={2}
+        shadowOpacity={0.45}
+        listening={false}
+      />
+      <Line
+        points={[boardInset, boardJoinY + 2, width - boardInset, boardJoinY + 2]}
+        stroke="#f6f6ee"
+        strokeWidth={1}
+        opacity={0.72}
+        listening={false}
+      />
+    </>}
+
+    <Line points={[railLineStart - railLineOverhang, railRows.topNegative - railLineOffset, railLineEnd + railLineOverhang, railRows.topNegative - railLineOffset]} stroke="#315fae" strokeWidth={4} lineCap="round" />
+    <Line points={[railLineStart - railLineOverhang, railRows.topPositive + railLineOffset, railLineEnd + railLineOverhang, railRows.topPositive + railLineOffset]} stroke="#dd3d37" strokeWidth={4} lineCap="round" />
+    <Line points={[railLineStart - railLineOverhang, railRows.bottomNegative - railLineOffset, railLineEnd + railLineOverhang, railRows.bottomNegative - railLineOffset]} stroke="#315fae" strokeWidth={4} lineCap="round" />
+    <Line points={[railLineStart - railLineOverhang, railRows.bottomPositive + railLineOffset, railLineEnd + railLineOverhang, railRows.bottomPositive + railLineOffset]} stroke="#dd3d37" strokeWidth={4} lineCap="round" />
+    {[
+      { x: railLineStart - 50, align: 'right' as const },
+      { x: railLineEnd + 26, align: 'left' as const },
+    ].map((edge) => (
+      <Group key={edge.align} listening={false}>
+        <Text x={edge.x} y={railRows.topPositive - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="+" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#c52d2a" />
+        <Text x={edge.x} y={railRows.topNegative - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="-" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#28569e" />
+        <Text x={edge.x} y={railRows.bottomPositive - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="+" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#c52d2a" />
+        <Text x={edge.x} y={railRows.bottomNegative - railPolarityLabelOffset} width={railPolarityLabelWidth} align={edge.align} text="-" fontFamily="monospace" fontStyle="bold" fontSize={railPolarityFontSize} fill="#28569e" />
+      </Group>
+    ))}
+
+    {[columnLabelTopY, columnLabelBottomY].map((labelY, rowIndex) => (
+      <Group key={rowIndex === 0 ? 'column-labels-top' : 'column-labels-bottom'} listening={false}>
+        {columnLabels.map((column) => (
+          <Text key={column} x={terminalMinX - 10 + column * HOLE_PITCH} y={labelY} width={20} align="center" text={String(column + 1)} fontFamily="monospace" fontSize={columnLabelFontSize} fill="#7e8881" />
+        ))}
+      </Group>
+    ))}
+    {(dual ? ['A', 'B', 'C', 'D'] : ['A', 'B']).map((zone, index) => (
+      <Text key={zone} x={8} y={(terminalZoneMinYs[index] ?? 0) + 28} width={12} align="center" text={zone} fontFamily="monospace" fontStyle="bold" fontSize={12} fill="#657069" />
+    ))}
+
+    {railHoles.map((hole) => (
+      <Group key={hole.id} x={hole.x} y={hole.y} listening={false}>
+        <Circle radius={HOLE_SLEEVE_RADIUS} fill="#aeb3ac" />
+        <Circle radius={HOLE_RADIUS} fill="#3d4641" shadowColor="#000" shadowBlur={2} shadowOpacity={0.34} />
+      </Group>
+    ))}
+    {terminalHoles.map((hole) => (
+      <Group key={hole.id} x={hole.x} y={hole.y} listening={false}>
+        <Circle radius={HOLE_SLEEVE_RADIUS} fill="#b4b9b2" />
+        <Circle radius={HOLE_RADIUS} fill="#3b433f" shadowColor="#000" shadowBlur={2} shadowOpacity={0.32} />
+      </Group>
+    ))}
+  </Group>
+})

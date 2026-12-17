@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Circle, Group, Path, Rect, Text } from 'react-konva'
 import { nextSensorWireColor, useWorkbenchStore } from '@/store/useWorkbenchStore'
 import { SENSOR_MODELS, endpointPoint, nearestSensorEndpoint, roundedOrthogonalPath, sensorBounds, sensorOutsideBoard, sensorPinPoint, sensorWireRoutes, wireSegmentHandles, editWireSegment, type SensorWire } from '@/domain/sensors'
-import { nearestHole } from '@/domain/board'
+import { boardPointLabel, espPadBounds, nearestHole } from '@/domain/board'
 import type { BreadboardDocument, Point } from '@/domain/types'
 import { SensorBody } from './SensorBody'
 
@@ -25,7 +25,7 @@ export function SensorLayer({ isDark, pointer, selectionDrag, onSelectionDrag }:
   const interactive = activeTool === 'select' && !activeSensor
   const previewDocument = useMemo(() => selectionDrag ? { ...document, sensors: document.sensors?.map(s => selectedIds.includes(s.id) ? { ...s, position: { x: s.position.x + selectionDrag.delta.x, y: s.position.y + selectionDrag.delta.y } } : s) } : document, [document, selectionDrag, selectedIds])
   const targetSensor = useMemo(() => pointer ? nearestSensorEndpoint(document, pointer) : undefined, [document, pointer])
-  const targetHole = useMemo(() => pointer ? nearestHole(pointer, 12) : undefined, [pointer])
+  const targetHole = useMemo(() => pointer ? nearestHole(pointer, 12, undefined, document.boardId) : undefined, [pointer, document.boardId])
   const target = useMemo(() => targetSensor ?? (targetHole ? { type: 'hole' as const, holeId: targetHole.id } : undefined), [targetSensor, targetHole])
   const pending = useMemo<SensorWire | null>(() => start && pointer && (start.type === 'sensor' || target?.type === 'sensor') ? { id: 'pending', from: start, to: target ?? { type: 'hole', holeId: '' }, color: wireColor } : null, [start, pointer, target, wireColor])
   const routedDocument = useMemo(() => pending
@@ -95,10 +95,20 @@ export function SensorLayer({ isDark, pointer, selectionDrag, onSelectionDrag }:
         onDragMove={e => { e.cancelBubble = true; onSelectionDrag({ leaderId: sensor.id, delta: { x: e.target.x() - sensor.position.x, y: e.target.y() - sensor.position.y } }) }}
         onDragEnd={e => { e.cancelBubble = true; const point = e.target.position(); const moved = moveSelectionTo(sensor.id, point); if (moved) retainRoutes(); onSelectionDrag(null); if (!moved) e.target.position(sensor.position) }}>
         <Rect name="selection-bounds" x={bounds.x - sensor.position.x} y={bounds.y - sensor.position.y} width={bounds.width} height={bounds.height} fill="rgba(0,0,0,0)" />
-        <SensorBody sensor={sensor} selected={selected} invalid={!sensorOutsideBoard(shown)} />
+        <SensorBody sensor={sensor} selected={selected} invalid={!sensorOutsideBoard(shown, document.boardId)} />
         <Text x={-95} y={labelY} width={190} align="center" text={SENSOR_MODELS[sensor.kind].name} fontSize={13} fontStyle="bold" fill={isDark ? '#e0e8e2' : '#263b30'} listening={false} />
       </Group>
     })}
+    {targetHole?.region === 'header' && !activeSensor && (activeTool === 'wire' || activeTool === 'select') &&
+      <Group listening={false}>
+        <Rect {...espPadBounds(targetHole)} cornerRadius={2} stroke="#ffc341" strokeWidth={2}
+          fill="rgba(255,235,140,0.22)" />
+        <Group x={targetHole.x + (targetHole.x < 0 ? -103 : 13)} y={targetHole.y - 10}>
+          <Rect width={90} height={20} cornerRadius={4} fill="#17201b" stroke="#b59756" strokeWidth={0.8} />
+          <Text text={boardPointLabel(targetHole.id)} width={90} height={20} verticalAlign="middle"
+            align="center" fontSize={10} fontFamily="monospace" fill="#ffe09c" />
+        </Group>
+      </Group>}
     {/* Terminal highlights are above the bodies and do not consume pointer gestures. */}
     {(document.sensors ?? []).flatMap(sensor => SENSOR_MODELS[sensor.kind].pins.map((_, pin) => {
       const shown = previewDocument.sensors?.find(s => s.id === sensor.id) ?? sensor

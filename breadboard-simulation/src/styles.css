@@ -94,6 +94,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 
 .tool-actions { display: flex; align-items: center; gap: 8px; }
 .tool-cluster { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid #303831; border-radius: 7px; background: #171b18; }
+.new-project { position: relative; }
+.new-project-options {
+  position: absolute; top: calc(100% + 9px); left: 0; width: 180px;
+  padding: 6px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 12px 32px #12161326;
+}
+.new-project-options > strong { display: block; padding: 7px 10px; font-size: 12px; color: var(--muted); }
+.new-project-options button {
+  display: flex; align-items: center; text-align: left; gap: 12px; width: 100%;
+  padding: 10px; color: inherit; font-size: 13px; font-weight: 600;
+  background: transparent; border: none; border-radius: 6px; cursor: pointer;
+}
+.new-project-options button:is(:hover, :focus-visible) { background: var(--panel-2); }
+.new-project-options svg { color: var(--amber); }
 .icon-button, .text-button {
   height: 31px; min-width: 31px; padding: 0 8px;
   border: 0; border-radius: 5px; background: transparent; cursor: pointer;
@@ -249,6 +263,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 14px;
   background: rgba(21,25,22,.95); border: 1px solid #6b562a; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35);
 }
+.canvas-shell[data-board-id="esp32-s3-v1"] .active-tool-toast { top: 12px; bottom: auto; }
 .active-tool-toast strong { font-size: 10px; color: #f4c762; }
 .active-tool-toast span { color: #818c84; font: 8px monospace; }
 .active-tool-toast button { border: 0; border-radius: 5px; background: #343c36; padding: 5px 8px; font-size: 9px; cursor: pointer; }

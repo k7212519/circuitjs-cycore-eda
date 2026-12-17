@@ -75,6 +75,7 @@ function Cd4026Spec() {
 }
 
 function PlacementInspector({ tool }: { tool: Exclude<ToolKind, 'select' | 'pan'> }) {
+  const embedded = useWorkbenchStore(s => s.document.boardId === 'esp32-s3-v1')
   const placementOptions = useWorkbenchStore((state) => state.placementOptions)
   const updatePlacementOptions = useWorkbenchStore((state) => state.updatePlacementOptions)
   const wireColor = useWorkbenchStore((state) => state.wireColor)
@@ -109,7 +110,7 @@ function PlacementInspector({ tool }: { tool: Exclude<ToolKind, 'select' | 'pan'
       <div className="panel-heading">
         <span className="eyebrow">PLACE / 03</span>
         <h2>放置选项</h2>
-        <p>设置 {placementName} 参数，然后选择孔位或模块引脚。</p>
+        <p>{embedded ? '选择开发板或模块引脚进行连接。' : <>设置 {placementName} 参数，然后选择孔位或模块引脚。</>}</p>
       </div>
 
       <div className="placement-stack">
@@ -150,7 +151,7 @@ function PlacementInspector({ tool }: { tool: Exclude<ToolKind, 'select' | 'pan'
               模块导线自动换色
               {autoColor && <span aria-label="下一根模块导线颜色" style={{ backgroundColor: nextColor }} />}
             </label>
-            <div className="option-label"><span>{autoColor ? '面包板导线颜色' : '导线颜色'}</span><code>{wireColor.toUpperCase()}</code></div>
+            <div className="option-label"><span>{autoColor && !embedded ? '面包板导线颜色' : '导线颜色'}</span><code>{wireColor.toUpperCase()}</code></div>
             <div className="option-color-row">
               {SENSOR_WIRE_COLORS.map((color) => (
                 <button
@@ -215,7 +216,7 @@ function PlacementInspector({ tool }: { tool: Exclude<ToolKind, 'select' | 'pan'
 
         <div className="placement-guide">
           <Settings2 size={16} />
-          <div><strong>参数已就绪</strong><span>{tool === 'wire' ? '点击两端或拖动，连接孔位与模块引脚' : tool === 'buzzer' || tool === 'resistor' || tool === 'capacitor' || tool === 'led' || tool === 'diode' || tool === 'switch' || tool === 'button' ? '从起点孔拖到终点孔完成放置' : isRigidModule(tool) ? '在跨槽封装预览处单击完成放置' : '在目标孔位单击完成放置'}</span></div>
+          <div><strong>参数已就绪</strong><span>{tool === 'wire' ? (embedded ? '点击两端或拖动，连接开发板与模块引脚' : '点击两端或拖动，连接孔位与模块引脚') : tool === 'buzzer' || tool === 'resistor' || tool === 'capacitor' || tool === 'led' || tool === 'diode' || tool === 'switch' || tool === 'button' ? '从起点孔拖到终点孔完成放置' : isRigidModule(tool) ? '在跨槽封装预览处单击完成放置' : '在目标孔位单击完成放置'}</span></div>
         </div>
       </div>
     </aside>
@@ -262,7 +263,7 @@ export function Inspector() {
     if (kind === 'max98357a') pins.push(...pins.splice(-2).reverse())
     return <aside className="inspector panel" aria-label={activeSensor ? '放置选项' : '属性与测量'}>
       <div className="panel-heading"><span className="eyebrow">EXTERNAL MODULE</span><h2>{model.name}</h2><p>{model.model}</p></div>
-      <div className="property-stack"><div className="fixed-component-spec chip-spec sensor-spec"><strong>仅模型，不参与仿真</strong><small>{activeSensor ? '在面包板外单击或拖放。空格旋转 90°。' : '拖动模块可自由移动，导线保持连接。使用导线工具连接引脚。'}</small></div>
+      <div className="property-stack"><div className="fixed-component-spec chip-spec sensor-spec"><strong>仅模型，不参与仿真</strong><small>{activeSensor ? (document.boardId === 'esp32-s3-v1' ? '在开发板外单击或拖放。空格旋转 90°。' : '在面包板外单击或拖放。空格旋转 90°。') : '拖动模块可自由移动，导线保持连接。使用导线工具连接引脚。'}</small></div>
         <button type="button" className="full-button" onClick={activeSensor ? rotateSensorPlacement : rotateSelected}><RotateCw size={15} />旋转 90° · {activeSensor ? sensorRotation : sensor!.rotation}°</button>
         <div className="pin-table sensor-pin-table">{pins.map(({ name, pin }) => {
           const key = sensor ? endpointKey({ type: 'sensor', sensorId: sensor.id, pin }) : ''
@@ -284,6 +285,15 @@ export function Inspector() {
   </aside>
 
   if (activeTool !== 'select' && activeTool !== 'pan') return <PlacementInspector tool={activeTool} />
+
+  if (document.boardId === 'esp32-s3-v1' && !selectedIds.length) {
+    return <aside className="inspector panel" aria-label="开发板信息">
+      <div className="panel-heading"><span className="eyebrow">ESP32-S3</span><h2>嵌入式芯片</h2>
+        <p>在开发板两侧放置模块，使用导线工具连接排针。</p>
+      </div>
+      <Esp32S3Spec />
+    </aside>
+  }
 
   if (selectedIds.length > 1) {
     const selected = new Set(selectedIds)

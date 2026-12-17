@@ -1,9 +1,9 @@
 import { SENSOR_KINDS, endpointPoint, endpointKey, sensorBounds, sensorOutsideBoard } from './sensors'
 import { z } from 'zod'
-import { BOARD_HEIGHT, BOARD_WIDTH, halfTurnPins, defaultPinCount, holeById, isLegacyCd4017Footprint, rigidModulePlacementFromLowerPin } from './board'
+import { boards, BOARD_ID, halfTurnPins, defaultPinCount, holeById, isLegacyCd4017Footprint, rigidModulePlacementFromLowerPin } from './board'
 import { occupiedHoles } from './validation'
 import type { SensorWire } from './sensors'
-import type { BreadboardDocument } from './types'
+import { BOARD_IDS, type BoardId, type BreadboardDocument } from './types'
 
 const componentSchema = z.object({
   id: z.string().min(1),
@@ -48,7 +48,7 @@ const sensorWireSchema = z.union([
 
 export const breadboardDocumentSchema = z.object({
   schemaVersion: z.literal(1),
-  boardId: z.literal('dual-830-trimmed-v1'),
+  boardId: z.enum(BOARD_IDS),
   projectName: z.string().min(1).max(100),
   components: z.array(componentSchema),
   wires: z.array(wireSchema),
@@ -65,10 +65,10 @@ export const breadboardDocumentSchema = z.object({
   }),
 })
 
-export function createEmptyDocument(projectName = '未命名实验'): BreadboardDocument {
+export function createEmptyDocument(projectName = '未命名实验', boardId: BoardId = BOARD_ID): BreadboardDocument {
   return {
     schemaVersion: 1,
-    boardId: 'dual-830-trimmed-v1',
+    boardId,
     projectName,
     components: [],
     wires: [],
@@ -86,10 +86,20 @@ export function parseDocument(value: unknown): BreadboardDocument {
     if (wire.lane !== undefined && sensor && hole) converted.waypoints = [sensor.rotation % 180 === 0 ? { x: wire.lane, y: hole.y } : { x: hole.x, y: wire.lane }]
     return converted
   }) }
+  const board = boards[document.boardId]
+  const pins = [...document.components.flatMap(c => c.pins), ...document.wires.flatMap(w => [w.from, w.to])]
+  if (pins.some(pin => !board.byId.has(pin))) throw new Error('接线点不属于当前板型')
   const ids = [...document.components, ...document.wires, ...(document.sensors ?? []), ...(document.sensorWires ?? [])].map(item => item.id)
   if (new Set(ids).size !== ids.length) throw new Error('项目包含重复对象 ID')
   for (const sensor of document.sensors ?? []) {
-    if (sensorOutsideBoard(sensor)) continue
+    if (sensorOutsideBoard(sensor, document.boardId)) continue
+    // Keep older ESP32 projects loadable when the new labels occupy a side margin.
+    if (board.sideExtension) {
+      const bounds = sensorBounds(sensor)
+      if (bounds.x + bounds.width <= -8) sensor.position.x -= bounds.x + bounds.width + board.sideExtension + 8
+      else if (bounds.x >= board.width + 8) sensor.position.x += board.width + board.sideExtension + 8 - bounds.x
+      if (sensorOutsideBoard(sensor, document.boardId)) continue
+    }
     // Preserve the side of the board used by the original 182 × 78 enclosure.
     if (sensor.kind === 'speaker-3070') {
       const vertical = sensor.rotation === 90 || sensor.rotation === 270
@@ -97,11 +107,11 @@ export function parseDocument(value: unknown): BreadboardDocument {
       const { x, y } = sensor.position
       const full = sensorBounds(sensor)
       if (x + halfW <= -8) sensor.position.x -= full.x + full.width + 8
-      else if (x - halfW >= BOARD_WIDTH + 8) sensor.position.x += BOARD_WIDTH + 8 - full.x
+      else if (x - halfW >= board.width + 8) sensor.position.x += board.width + 8 - full.x
       else if (y + halfH <= -8) sensor.position.y -= full.y + full.height + 8
-      else if (y - halfH >= BOARD_HEIGHT + 8) sensor.position.y += BOARD_HEIGHT + 8 - full.y
+      else if (y - halfH >= board.height + 8) sensor.position.y += board.height + 8 - full.y
     }
-    if (!sensorOutsideBoard(sensor)) throw new Error('外置模块必须位于面包板外')
+    if (!sensorOutsideBoard(sensor, document.boardId)) throw new Error('外置模块必须位于面包板外')
   }
   const occupied = occupiedHoles({ ...document, sensorWires: [] })
   for (const wire of document.sensorWires ?? []) {

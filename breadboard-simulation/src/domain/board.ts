@@ -1,4 +1,5 @@
-import type { ComponentKind, Hole, Point, ToolKind, TwoPinComponentKind } from './types'
+import { ESP32_S3_PINS } from './esp32s3'
+import type { BoardId, ComponentKind, Hole, Point, ToolKind, TwoPinComponentKind } from './types'
 
 export const BOARD_ID = 'dual-830-trimmed-v1' as const
 export const BOARD_WIDTH = 1188
@@ -58,16 +59,62 @@ for (const rail of railRows) {
   }
 }
 
-export const holeById = new Map(holes.map((hole) => [hole.id, hole]))
+// The single board shares the first two banks and upper rails. Its lower
+// rails have distinct physical IDs but retain the same electrical node names.
+const singleHeight = BOARD_HEIGHT - 2 * (4 * HOLE_PITCH + zoneGap)
+const singleHoles = holes.filter(h => (h.zone ?? 0) < 2).map(h =>
+  h.side === 'bottom' ? { ...h, id: 'single-' + h.id, y: h.y - BOARD_HEIGHT + singleHeight } : h)
+
+// Render the original horizontal model rotated -90° about its USB end.
+// Derive both the drawing and the snap targets from the same header points.
+const espBoardWidth = 202
+const espHeaderInset = 10
+const padWidth = 32
+const padExtension = padWidth + 6
+export const espBodyPoints = ESP32_S3_PINS.map(({ header, number }) => ({
+  x: (number - 1) * HOLE_PITCH, y: header === 'J1' ? espBoardWidth - espHeaderInset : espHeaderInset,
+}))
+export const espUsbOrigin = 21 * HOLE_PITCH + 15
+const espHeaders: Hole[] = espBodyPoints.map((point, i) => {
+  const { header, number } = ESP32_S3_PINS[i]!
+  const id = 'esp-' + header + '-' + number
+  const x = header === 'J1' ? espBoardWidth + padExtension : -padExtension
+  return { id, nodeId: id, region: 'header', column: i, x, y: espUsbOrigin - point.x }
+})
+
+// The connection sits at the outer edge, leaving the pin name visible.
+export function espPadBounds(pin: Point) {
+  return { x: pin.x < 0 ? pin.x : pin.x - padWidth, y: pin.y - 7, width: padWidth, height: 14 }
+}
+
+function layout(width: number, height: number, points: Hole[], sideExtension = 0) {
+  return {
+    width, height, sideExtension, holes: points, byId: new Map(points.map(h => [h.id, h])),
+    terminals: points.filter(h => h.region === 'terminal'),
+    rails: points.filter(h => h.region === 'rail'),
+  }
+}
+export const boards = {
+  [BOARD_ID]: layout(BOARD_WIDTH, BOARD_HEIGHT, holes),
+  'single-830-v1': layout(BOARD_WIDTH, singleHeight, singleHoles),
+  'esp32-s3-v1': layout(espBoardWidth, espUsbOrigin + 47, espHeaders, padExtension),
+} satisfies Record<BoardId, ReturnType<typeof layout>>
+export const holeById = new Map([...boards[BOARD_ID].byId, ...boards['single-830-v1'].byId, ...boards['esp32-s3-v1'].byId])
 
 export const intrinsicNodeCount = new Set(holes.map((hole) => hole.nodeId)).size
 
-export function nearestHole(point: Point, maxDistance = 16, excluded = new Set<string>()): Hole | null {
+export function nearestHole(point: Point, maxDistance = 16, excluded = new Set<string>(), boardId: BoardId = BOARD_ID): Hole | null {
   let best: Hole | null = null
   let bestDistance = maxDistance
-  for (const hole of holes) {
+  for (const hole of boards[boardId].holes) {
     if (excluded.has(hole.id)) continue
-    const distance = Math.hypot(point.x - hole.x, point.y - hole.y)
+    // Snap anywhere on the label to its outer edge.
+    let dx = point.x - hole.x
+    if (hole.region === 'header') {
+      const inward = hole.x < 0 ? dx : -dx
+      if (inward > 0) dx = Math.max(0, inward - padWidth)
+    }
+    const distance = Math.hypot(dx, point.y - hole.y)
     if (distance < bestDistance) {
       best = hole
       bestDistance = distance
@@ -93,17 +140,18 @@ export function isRigidModule(kind: ToolKind): kind is RigidModuleKind {
   return kind === 'seven-segment' || kind === 'cd4017' || kind === 'cd4026' || kind === 'esp32-s3'
 }
 
-export function placementFootprintAt(kind: ComponentKind, point: Point, occupied: Set<string>): string[] | null {
-  const anchor = nearestHole(point, 20, isRigidModule(kind) ? undefined : occupied)
-  return anchor ? defaultPlacement(kind, anchor, occupied) : null
+export function placementFootprintAt(kind: ComponentKind, point: Point, occupied: Set<string>, boardId: BoardId = BOARD_ID): string[] | null {
+  if (boardId === 'esp32-s3-v1') return null
+  const anchor = nearestHole(point, 20, isRigidModule(kind) ? undefined : occupied, boardId)
+  return anchor ? defaultPlacement(kind, anchor, occupied, boardId) : null
 }
 
-export function defaultPlacement(kind: ComponentKind, anchor: Hole, occupied: Set<string>): string[] | null {
+export function defaultPlacement(kind: ComponentKind, anchor: Hole, occupied: Set<string>, boardId: BoardId = BOARD_ID): string[] | null {
   if (kind === 'esp32-s3') {
     if (anchor.region !== 'terminal' || anchor.zone === undefined || anchor.row === undefined) return null
     // Match either header to the pointer, including footprints spanning two gaps.
     const candidates: { pins: string[]; distance: number }[] = []
-    for (let zone = 1; zone < 4; zone += 1) {
+    for (let zone = 1; zone < (boardId === 'single-830-v1' ? 2 : 4); zone += 1) {
       for (let row = 0; row < 5; row += 1) {
         const lower = holeById.get(`t-${zone}-${row}-${anchor.column}`)!
         const pins = esp32S3PlacementFromPin(lower, new Set())
@@ -117,7 +165,10 @@ export function defaultPlacement(kind: ComponentKind, anchor: Hole, occupied: Se
     if (chosen) return chosen.some((pin) => occupied.has(pin)) ? null : chosen
     return null
   }
-  if (isRigidModule(kind)) return dualRowPlacement(anchor, occupied, defaultPinCount(kind) / 2, kind === 'seven-segment' ? 1 : 2)
+  if (isRigidModule(kind)) {
+    const pins = dualRowPlacement(anchor, occupied, defaultPinCount(kind) / 2, kind === 'seven-segment' ? 1 : 2, boardId)
+    return pins?.every(id => boards[boardId].byId.has(id)) ? pins : null
+  }
   const count = defaultPinCount(kind)
   const candidates: string[][] = []
 
@@ -135,12 +186,12 @@ export function defaultPlacement(kind: ComponentKind, anchor: Hole, occupied: Se
     }
   } else if (anchor.region === 'rail' && kind !== 'button') {
     const opposite = anchor.polarity === 'positive' ? 'negative' : 'positive'
-    candidates.push([anchor.id, `rail-${anchor.side}-${opposite}-${anchor.column}`])
+    candidates.push([anchor.id, anchor.id.replace(anchor.polarity!, opposite)])
   }
 
   for (const pins of candidates) {
     if (pins.length !== count) continue
-    const resolved = pins.map((id) => holeById.get(id))
+    const resolved = pins.map((id) => boards[boardId].byId.get(id))
     if (resolved.some((hole) => !hole)) continue
     if (pins.some((id) => occupied.has(id))) continue
     if (new Set(resolved.map((hole) => hole?.nodeId)).size !== pins.length) continue
@@ -149,10 +200,10 @@ export function defaultPlacement(kind: ComponentKind, anchor: Hole, occupied: Se
   return null
 }
 
-function dualRowPlacement(anchor: Hole, occupied: Set<string>, rowPins: number, upperRowOffset: number): string[] | null {
+function dualRowPlacement(anchor: Hole, occupied: Set<string>, rowPins: number, upperRowOffset: number, boardId: BoardId): string[] | null {
   if (anchor.region !== 'terminal' || anchor.zone === undefined || anchor.row === undefined) return null
 
-  const lowerAnchorBelow = holeById.get(`t-${anchor.zone + 1}-${anchor.row - upperRowOffset}-${anchor.column}`)
+  const lowerAnchorBelow = boards[boardId].byId.get(`t-${anchor.zone + 1}-${anchor.row - upperRowOffset}-${anchor.column}`)
   // Prefer the nearest gap; at equal distance retain the original A-B/C-D preference.
   const preferBelow = anchor.row > 2 || (anchor.row === 2 && anchor.zone % 2 === 0)
   const candidates = preferBelow ? [lowerAnchorBelow, anchor] : [anchor, lowerAnchorBelow]
@@ -246,6 +297,10 @@ export function isValidButtonPinPair(first: Hole, second: Hole): boolean {
 export function boardPointLabel(holeId: string): string {
   const hole = holeById.get(holeId)
   if (!hole) return '未连接'
+  if (hole.region === 'header') {
+    const pin = ESP32_S3_PINS[hole.column]!
+    return pin.header + '-' + pin.number + ' · ' + pin.name
+  }
   if (hole.region === 'rail') {
     return `${hole.side === 'top' ? '上' : '下'}${hole.polarity === 'positive' ? '红' : '蓝'}轨 · ${hole.column + 1}`
   }

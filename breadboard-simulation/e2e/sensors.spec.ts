@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { BOARD_WIDTH } from '../src/domain/board'
 import { PALETTE_SENSOR_KINDS, SENSOR_MODELS, MIN_PARALLEL_WIRE_GAP, sensorPinPoint, sensorWirePoints, sensorWireRoutes, wireSegments, parallelConflict, type SensorKind } from '../src/domain/sensors'
 import type { BreadboardDocument, Point } from '../src/domain/types'
 
@@ -35,7 +36,8 @@ test('offers all 17 external models, rejects board placement and renders a resto
   await clickWorld(page, { x: 300, y: 300 })
   await expect(page.getByLabel('放置选项').getByRole('heading', { name: '温湿度传感器' })).toBeVisible()
   for (const [index, kind] of PALETTE_SENSOR_KINDS.entries()) {
-    const point = index >= 13 ? { x: index < 15 ? -140 : 1330, y: index % 2 ? 130 : 465 } : index < 7 ? { x: 65 + index * 175, y: -170 } : { x: 90 + (index - 7) * 195, y: 820 }
+    const rightX = BOARD_WIDTH + SENSOR_MODELS[kind].width / 2 + 16
+    const point = index >= 13 ? { x: index < 15 ? -140 : rightX, y: index % 2 ? 130 : 465 } : index < 7 ? { x: 65 + index * 175, y: -170 } : { x: 90 + (index - 7) * 195, y: 820 }
     await place(page, kind, point)
   }
   await expect.poll(async () => (await saved(page))?.sensors?.length).toBe(17)

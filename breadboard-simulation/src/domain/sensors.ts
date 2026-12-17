@@ -1,5 +1,5 @@
-import { BOARD_HEIGHT, BOARD_WIDTH, HOLE_PITCH, boardPointLabel, holeById } from './board'
-import type { BreadboardDocument, Point } from './types'
+import { BOARD_ID, boards, HOLE_PITCH, boardPointLabel, holeById } from './board'
+import type { BoardId, BreadboardDocument, Point } from './types'
 
 export const SENSOR_KINDS = ['dht11', 'hc-sr04', 'hc-sr501', 'light', 'sound', 'soil', 'flame', 'mq2', 'obstacle', 'hall', 'thermistor', 'vibration', 'motor', 'sg90', 'traffic-light', 'relay', 'potentiometer', 'max98357a', 'inmp441', 'speaker-3070', 'st7789', 'buzzer'] as const
 export type SensorKind = typeof SENSOR_KINDS[number]
@@ -83,12 +83,13 @@ export function sensorBounds(sensor: ExternalSensor, includePins = true): Bounds
   const x = Math.min(...rotated.map(p => p.x)), y = Math.min(...rotated.map(p => p.y))
   return { x: sensor.position.x + x, y: sensor.position.y + y, width: Math.max(...rotated.map(p => p.x)) - x, height: Math.max(...rotated.map(p => p.y)) - y }
 }
-export function sensorOutsideBoard(sensor: ExternalSensor): boolean {
+export function sensorOutsideBoard(sensor: ExternalSensor, boardId: BoardId = BOARD_ID): boolean {
+  const board = boards[boardId]
   const b = sensorBounds(sensor)
-  return b.x + b.width <= -8 || b.x >= BOARD_WIDTH + 8 || b.y + b.height <= -8 || b.y >= BOARD_HEIGHT + 8
+  return b.x + b.width <= -board.sideExtension - 8 || b.x >= board.width + board.sideExtension + 8 || b.y + b.height <= -8 || b.y >= board.height + 8
 }
 export function endpointPoint(document: BreadboardDocument, endpoint: WireEndpoint): Point | undefined {
-  if (endpoint.type === 'hole') return holeById.get(endpoint.holeId)
+  if (endpoint.type === 'hole') return boards[document.boardId].byId.get(endpoint.holeId)
   const sensor = document.sensors?.find(s => s.id === endpoint.sensorId)
   return sensor && SENSOR_MODELS[sensor.kind].pins[endpoint.pin] !== undefined ? sensorPinPoint(sensor, endpoint.pin) : undefined
 }
@@ -313,6 +314,10 @@ function routeBetween(a: Point, b: Point, boxes: Bounds[], reserved: WireSegment
 
 type EndpointPreview = { end: 'from' | 'to'; point: Point }
 function pinStub(document: BreadboardDocument, endpoint: WireEndpoint, point: Point, free = false): Point {
+  if (!free && endpoint.type === 'hole' && document.boardId === 'esp32-s3-v1') {
+    const side = point.x < boards[document.boardId].width / 2 ? -1 : 1
+    return { x: point.x + side * PIN_EXIT, y: point.y }
+  }
   const sensor = endpoint.type === 'sensor' && !free ? document.sensors?.find(s => s.id === endpoint.sensorId) : undefined
   if (!sensor || endpoint.type !== 'sensor') return point
   const d = rotate(sensorPinLocal(sensor, endpoint.pin).direction, sensor.rotation)
@@ -374,10 +379,15 @@ function compactPaths(start: Point, finish: Point, boxes: Bounds[], reserved: Wi
 }
 
 function moduleBoxes(document: BreadboardDocument) {
-  return (document.sensors ?? []).map(sensor => {
+  const boxes = (document.sensors ?? []).map(sensor => {
     const r = sensorBounds(sensor, false)
     return { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 }
   })
+  if (document.boardId === 'esp32-s3-v1') {
+    const { width, height, sideExtension } = boards[document.boardId]
+    boxes.push({ x: -sideExtension - 6, y: -6, width: width + 2 * sideExtension + 12, height: height + 12 })
+  }
+  return boxes
 }
 
 function clearsModules(points: Point[], start: Point, finish: Point, boxes: Bounds[]): boolean {

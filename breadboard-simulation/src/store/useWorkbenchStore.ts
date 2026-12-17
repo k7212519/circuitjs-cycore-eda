@@ -1,10 +1,11 @@
 import { defaultAnnotationStyle, type Annotation, type AnnotationStyle, type AnnotationTool } from '@/domain/annotations'
 import { SENSOR_WIRE_COLORS, endpointKey, nearestSensorEndpoint, sensorEndpointUsed, sensorOutsideBoard, endpointPoint, type SensorKind, type WireEndpoint, type SensorWire, type ExternalSensor } from '@/domain/sensors'
 import { create } from 'zustand'
-import { halfTurnPins, placementFootprintAt, holeById, isLegacyCd4017Footprint, isRigidModule, isTwoPinComponent, isValidButtonPinPair, legacyCd4017PlacementFromLowerPin, nearestHole, rigidModulePlacementFromLowerPin } from '@/domain/board'
+import { boards, halfTurnPins, placementFootprintAt, holeById, isLegacyCd4017Footprint, isRigidModule, isTwoPinComponent, isValidButtonPinPair, legacyCd4017PlacementFromLowerPin, nearestHole, rigidModulePlacementFromLowerPin } from '@/domain/board'
 import { compactCd4017Footprints, createEmptyDocument, parseDocument } from '@/domain/document'
 import { occupiedHoles, validateDocument } from '@/domain/validation'
 import type {
+  BoardId,
   BreadboardComponent,
   BreadboardDocument,
   ComponentKind,
@@ -102,7 +103,7 @@ interface WorkbenchState {
   setViewport: (viewport: ViewportState) => void
   undo: () => void
   redo: () => void
-  newProject: () => void
+  newProject: (boardId?: BoardId) => void
   loadProject: (projectId: number, document: unknown) => void
   setProjectIdentity: (projectId: number | null, projectName: string) => void
   markSaved: () => void
@@ -166,7 +167,7 @@ function occupiedHolesExcept(document: BreadboardDocument, ignoredIds: ReadonlyS
 function connectionAt(document: BreadboardDocument, point: Point): WireEndpoint | undefined {
   const sensor = nearestSensorEndpoint(document, point)
   if (sensor) return sensor
-  const hole = nearestHole(point, 12)
+  const hole = nearestHole(point, 12, undefined, document.boardId)
   return hole ? { type: 'hole', holeId: hole.id } : undefined
 }
 function availableEndpoint(document: BreadboardDocument, endpoint: WireEndpoint, ignoreId?: string): boolean {
@@ -231,13 +232,13 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   placeSensorAt: (kind, position) => {
     const state = get()
     const sensor: ExternalSensor = { id: id(kind), kind, position, rotation: state.sensorRotation }
-    if (!sensorOutsideBoard(sensor)) return false
+    if (!sensorOutsideBoard(sensor, state.document.boardId)) return false
     set({ ...withDocument(state, document => { (document.sensors ??= []).push(sensor) }), selectedIds: [sensor.id], activeSensor: null, activeTool: 'select' })
     return true
   },
   moveSensorTo: (sensorId, position) => {
     const state = get(), sensor = state.document.sensors?.find(s => s.id === sensorId)
-    if (!sensor || !sensorOutsideBoard({ ...sensor, position })) return false
+    if (!sensor || !sensorOutsideBoard({ ...sensor, position }, state.document.boardId)) return false
     set(withDocument(state, document => { document.sensors!.find(s => s.id === sensorId)!.position = position }))
     return true
   },
@@ -270,7 +271,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   placeAt: (kind, point) => {
     const state = get()
-    const footprint = placementFootprintAt(kind, point, occupiedHoles(state.document))
+    const footprint = placementFootprintAt(kind, point, occupiedHoles(state.document), state.document.boardId)
     const pins = footprint && isRigidModule(kind) && state.placementRotation === 180 ? halfTurnPins(footprint) : footprint
     if (!pins) return false
     const component: BreadboardComponent = {
@@ -293,10 +294,10 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   },
 
   componentAt: (kind, point) => {
-    if (!isTwoPinComponent(kind)) return false
+    if (!isTwoPinComponent(kind) || get().document.boardId === 'esp32-s3-v1') return false
     const state = get()
     const occupied = occupiedHoles(state.document)
-    const hole = nearestHole(point, 20, kind === 'button' ? new Set() : occupied)
+    const hole = nearestHole(point, 20, kind === 'button' ? new Set() : occupied, state.document.boardId)
     if (kind === 'button' && (!hole || occupied.has(hole.id) || hole.region !== 'terminal')) return false
     if (!hole) return false
     if (!state.componentStart || state.activeTool !== kind) {
@@ -351,13 +352,13 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     const component = state.document.components.find((item) => item.id === componentId)
     if (!component) return false
     const occupied = occupiedHoles(state.document, componentId)
-    const anchor = nearestHole(point, 24, isRigidModule(component.kind) ? new Set() : occupied)
+    const anchor = nearestHole(point, 24, isRigidModule(component.kind) ? new Set() : occupied, state.document.boardId)
     if (!anchor) return false
     if (isRigidModule(component.kind)) {
       const pins = component.kind === 'cd4017' && isLegacyCd4017Footprint(component.pins)
         ? legacyCd4017PlacementFromLowerPin(anchor, occupied, component.rotation)
         : rigidModulePlacementFromLowerPin(component.kind, anchor, occupied, component.rotation)
-      if (!pins) return false
+      if (!pins || pins.some(pin => !boards[state.document.boardId].byId.has(pin))) return false
       set(withDocument(state, (document) => {
         const target = document.components.find((item) => item.id === componentId)
         if (target) target.pins = pins
@@ -373,7 +374,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     const pins: string[] = []
     const nodes = new Set<string>()
     for (const source of sourcePoints) {
-      const target = nearestHole({ x: source.x + offset.x, y: source.y + offset.y }, 24, reserved)
+      const target = nearestHole({ x: source.x + offset.x, y: source.y + offset.y }, 24, reserved, state.document.boardId)
       if (!target || nodes.has(target.nodeId)) return false
       reserved.add(target.id)
       nodes.add(target.nodeId)
@@ -397,7 +398,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     if (isRigidModule(component.kind)) return false
     const occupied = occupiedHoles(state.document, componentId)
     component.pins.forEach((pin, index) => { if (index !== pinIndex) occupied.add(pin) })
-    const hole = nearestHole(point, 24, component.kind === 'button' ? new Set() : occupied)
+    const hole = nearestHole(point, 24, component.kind === 'button' ? new Set() : occupied, state.document.boardId)
     if (component.kind === 'button' && (!hole || occupied.has(hole.id))) return false
     if (!hole) return false
     const otherNodes = component.pins
@@ -424,12 +425,12 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     const to = holeById.get(wire.to)
     if (!from || !to) return false
     const occupied = occupiedHoles(state.document, wireId)
-    const nextFrom = nearestHole(point, 24, occupied)
+    const nextFrom = nearestHole(point, 24, occupied, state.document.boardId)
     if (!nextFrom) return false
     const offset = { x: nextFrom.x - from.x, y: nextFrom.y - from.y }
     const reserved = new Set(occupied)
     reserved.add(nextFrom.id)
-    const nextTo = nearestHole({ x: to.x + offset.x, y: to.y + offset.y }, 24, reserved)
+    const nextTo = nearestHole({ x: to.x + offset.x, y: to.y + offset.y }, 24, reserved, state.document.boardId)
     if (!nextTo || nextFrom.nodeId === nextTo.nodeId) return false
     set(withDocument(state, (document) => {
       const target = document.wires.find((item) => item.id === wireId)
@@ -447,7 +448,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     if (!wire) return false
     const occupied = occupiedHoles(state.document, wireId)
     occupied.add(end === 'from' ? wire.to : wire.from)
-    const hole = nearestHole(point, 24, occupied)
+    const hole = nearestHole(point, 24, occupied, state.document.boardId)
     const otherHole = holeById.get(end === 'from' ? wire.to : wire.from)
     if (!hole || !otherHole || hole.nodeId === otherHole.nodeId) return false
     set(withDocument(state, (document) => {
@@ -477,7 +478,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     if (anchorSensor && !boardSelected) {
       const delta = { x: point.x - anchorSensor.position.x, y: point.y - anchorSensor.position.y }
       const moved = (state.document.sensors ?? []).filter(s => selected.has(s.id)).map(s => ({ ...s, position: { x: s.position.x + delta.x, y: s.position.y + delta.y } }))
-      if (!moved.every(sensorOutsideBoard) || (!delta.x && !delta.y)) return false
+      if (!moved.every(s => sensorOutsideBoard(s, state.document.boardId)) || (!delta.x && !delta.y)) return false
       set(withDocument(state, document => { for (const sensor of moved) Object.assign(document.sensors!.find(s => s.id === sensor.id)!, sensor) }))
       return true
     }
@@ -489,17 +490,17 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     const occupied = occupiedHolesExcept(state.document, selected)
     // A selected external wire does not free its fixed board endpoint during group movement.
     for (const wire of state.document.sensorWires ?? []) for (const e of [wire.from, wire.to]) if (e.type === 'hole') occupied.add(e.holeId)
-    const targetAnchor = nearestHole(desired, 24, anchorComponent && isRigidModule(anchorComponent.kind) ? new Set() : occupied)
+    const targetAnchor = nearestHole(desired, 24, anchorComponent && isRigidModule(anchorComponent.kind) ? new Set() : occupied, state.document.boardId)
     if (!targetAnchor || targetAnchor.id === sourceAnchor.id) return false
     if (selectedIds.length === 1 && anchorComponent?.kind === 'esp32-s3') return get().moveComponentTo(anchorId, point)
     const offset = { x: targetAnchor.x - sourceAnchor.x, y: targetAnchor.y - sourceAnchor.y }
     const movedSensors = (state.document.sensors ?? []).filter(s => selected.has(s.id)).map(s => ({ ...s, position: { x: s.position.x + offset.x, y: s.position.y + offset.y } }))
-    if (!movedSensors.every(sensorOutsideBoard)) return false
+    if (!movedSensors.every(s => sensorOutsideBoard(s, state.document.boardId))) return false
     const reserved = new Set(occupied)
     const resolveTarget = (pin: string) => {
       const source = holeById.get(pin)
       if (!source) return undefined
-      const target = nearestHole({ x: source.x + offset.x, y: source.y + offset.y }, 1, reserved)
+      const target = nearestHole({ x: source.x + offset.x, y: source.y + offset.y }, 1, reserved, state.document.boardId)
       if (!target) return undefined
       reserved.add(target.id)
       return target
@@ -605,7 +606,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     const sensor = state.document.sensors?.find(s => s.id === state.selectedIds[0])
     if (sensor) {
       const rotation = ((sensor.rotation + 90) % 360) as ExternalSensor['rotation']
-      if (!sensorOutsideBoard({ ...sensor, rotation })) return
+      if (!sensorOutsideBoard({ ...sensor, rotation }, state.document.boardId)) return
       set(withDocument(state, document => {
         document.sensors!.find(s => s.id === sensor.id)!.rotation = rotation
         for (const wire of document.sensorWires ?? []) if ([wire.from, wire.to].some(e => e.type === 'sensor' && e.sensorId === sensor.id)) { delete wire.waypoints; delete wire.lanes }
@@ -635,7 +636,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
         const direction = anchor.zone <= 1 ? 1 : -1
         rotated = [0, 1, 2].map((step) => `t-${anchor.zone! + step * direction}-${anchor.row}-${anchor.column}`)
       } else {
-        const targetZone = anchor.zone < 3 ? anchor.zone + 1 : anchor.zone - 1
+        const targetZone = anchor.zone < (state.document.boardId === 'single-830-v1' ? 1 : 3) ? anchor.zone + 1 : anchor.zone - 1
         rotated = [anchor.id, `t-${targetZone}-${anchor.row}-${anchor.column}`]
       }
     } else if (terminalPoints && anchor.zone !== undefined && anchor.row !== undefined) {
@@ -647,10 +648,10 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
         if (!point || index === 0) return anchor.id
         const dx = point.x - anchor.x
         const dy = point.y - anchor.y
-        return nearestHole({ x: anchor.x - dy, y: anchor.y + dx }, 30, occupied)?.id
+        return nearestHole({ x: anchor.x - dy, y: anchor.y + dx }, 30, occupied, state.document.boardId)?.id
       })
     }
-    const resolved = rotated.map((pin) => pin ? holeById.get(pin) : undefined)
+    const resolved = rotated.map((pin) => pin ? boards[state.document.boardId].byId.get(pin) : undefined)
     if (rotated.some((pin) => !pin || occupied.has(pin))
         || resolved.some((hole) => !hole)
         || new Set(rotated).size !== rotated.length
@@ -736,10 +737,10 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     })
   },
 
-  newProject: () => set(state => ({
+  newProject: (boardId) => set(state => ({
     annotationMode: false, annotationTool: 'pen', annotationStyle: { ...defaultAnnotationStyle },
     annotations: [], annotationPast: [], annotationFuture: [], annotationSession: state.annotationSession + 1,
-    document: createEmptyDocument(), projectId: null, dirty: false, selectedIds: [],
+    document: createEmptyDocument(undefined, boardId), activeTool: 'select', placementRotation: 0, sensorRotation: 0, projectId: null, dirty: false, selectedIds: [],
     past: [], future: [], issues: [], readings: {}, closedContacts: {}, wireStart: null, connectionStart: null, activeSensor: null, componentStart: null,
   })),
 
@@ -748,7 +749,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     set({
       annotationMode: false, annotationTool: 'pen', annotationStyle: { ...defaultAnnotationStyle },
       annotations: [], annotationPast: [], annotationFuture: [], annotationSession: get().annotationSession + 1,
-      document, projectId, dirty: false, selectedIds: [], past: [], future: [],
+      document, projectId, activeTool: 'select', placementRotation: 0, sensorRotation: 0, dirty: false, selectedIds: [], past: [], future: [],
       issues: validateDocument(document), readings: {}, closedContacts: {}, wireStart: null, connectionStart: null, activeSensor: null, componentStart: null,
     })
   },

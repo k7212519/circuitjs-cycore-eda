@@ -1,18 +1,59 @@
+import { useRef, useState } from 'react'
+import type { BoardId } from '@/domain/types'
 import {
-  ChevronDown, Cloud, FilePlus2, FolderOpen, Moon, Pause, Play,
+  ChevronDown, Cpu, PanelsTopLeft, RectangleHorizontal, Cloud, FilePlus2, FolderOpen, Moon, Pause, Play,
   RotateCcw, Save, Sun,
 } from 'lucide-react'
 import logoUrl from '../../imgs/logo.svg'
 import { useWorkbenchStore } from '@/store/useWorkbenchStore'
 
 interface Props {
-  onNew: () => void
+  onNew: (boardId: BoardId) => void
   onOpen: () => void
   onSave: () => void
   onSaveAs: () => void
   saving: boolean
   theme: 'dark' | 'light'
   onToggleTheme: () => void
+}
+
+const templates = [
+  { id: 'dual-830-trimmed-v1', label: 'CYCORE实验板', Icon: PanelsTopLeft },
+  { id: 'single-830-v1', label: '普通实验板', Icon: RectangleHorizontal },
+  { id: 'esp32-s3-v1', label: '嵌入式芯片', Icon: Cpu },
+] as const
+
+function NewProjectMenu({ onNew }: Pick<Props, 'onNew'>) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  return <div className="new-project" onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }} onKeyDown={event => {
+    if (open && event.key === 'Escape') {
+      event.stopPropagation()
+      close()
+    }
+  }}>
+    <button ref={trigger} type="button" className="icon-button" title="新建" aria-label="新建"
+      aria-expanded={open} aria-controls={open ? 'new-project-options' : undefined}
+      onClick={event => { event.currentTarget.focus(); setOpen(!open) }}>
+      <FilePlus2 size={17} /><ChevronDown size={12} />
+    </button>
+    {open && <div className="new-project-options" id="new-project-options" role="group" aria-label="新建项目">
+      <strong>新建项目</strong>
+      {templates.map(({ id, label, Icon }) => (
+        <button key={id} type="button" aria-label={label} onMouseDown={event => event.preventDefault()}
+          onClick={() => { close(); onNew(id) }}>
+          <Icon size={21} strokeWidth={1.6} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>}
+  </div>
 }
 
 export function Toolbar({ onNew, onOpen, onSave, onSaveAs, saving, theme, onToggleTheme }: Props) {
@@ -44,7 +85,7 @@ export function Toolbar({ onNew, onOpen, onSave, onSaveAs, saving, theme, onTogg
 
       <nav className="tool-actions" aria-label="项目操作">
         <div className="tool-cluster">
-          <button type="button" className="icon-button" onClick={onNew} title="新建"><FilePlus2 size={17} /></button>
+          <NewProjectMenu onNew={onNew} />
           <button type="button" className="icon-button" onClick={onOpen} title="打开云端项目"><FolderOpen size={17} /></button>
           <button type="button" className="icon-button" onClick={onSave} disabled={saving} title="保存到云端"><Save size={17} /></button>
           <button type="button" className="text-button" onClick={onSaveAs} disabled={saving} title="另存到云端">另存</button>
