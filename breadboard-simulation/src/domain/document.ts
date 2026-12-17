@@ -90,14 +90,16 @@ export function parseDocument(value: unknown): BreadboardDocument {
   if (new Set(ids).size !== ids.length) throw new Error('项目包含重复对象 ID')
   for (const sensor of document.sensors ?? []) {
     if (sensorOutsideBoard(sensor)) continue
-    // Old speakers had bottom terminals. Only move the enclosure if the new
-    // side leads alone would intrude into the board clearance.
+    // Preserve the side of the board used by the original 182 × 78 enclosure.
     if (sensor.kind === 'speaker-3070') {
-      const body = sensorBounds(sensor, false), full = sensorBounds(sensor)
-      if (body.x + body.width <= -8) sensor.position.x -= full.x + full.width + 8
-      else if (body.x >= BOARD_WIDTH + 8) sensor.position.x += BOARD_WIDTH + 8 - full.x
-      else if (body.y + body.height <= -8) sensor.position.y -= full.y + full.height + 8
-      else if (body.y >= BOARD_HEIGHT + 8) sensor.position.y += BOARD_HEIGHT + 8 - full.y
+      const vertical = sensor.rotation === 90 || sensor.rotation === 270
+      const halfW = vertical ? 39 : 91, halfH = vertical ? 91 : 39
+      const { x, y } = sensor.position
+      const full = sensorBounds(sensor)
+      if (x + halfW <= -8) sensor.position.x -= full.x + full.width + 8
+      else if (x - halfW >= BOARD_WIDTH + 8) sensor.position.x += BOARD_WIDTH + 8 - full.x
+      else if (y + halfH <= -8) sensor.position.y -= full.y + full.height + 8
+      else if (y - halfH >= BOARD_HEIGHT + 8) sensor.position.y += BOARD_HEIGHT + 8 - full.y
     }
     if (!sensorOutsideBoard(sensor)) throw new Error('外置模块必须位于面包板外')
   }

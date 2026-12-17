@@ -144,7 +144,7 @@ export function sensorArtwork(kind: SensorKind) {
         const y = i === 0 ? 0 : 4
         const lead = new Path2D()
         lead.moveTo(w / 2 - 2, y)
-        lead.bezierCurveTo(108, y, 110, pin.y, pin.x, pin.y)
+        lead.bezierCurveTo(w / 2 + 17, y, pin.x - 15, pin.y, pin.x, pin.y)
         c.lineWidth = 4.6
         c.strokeStyle = '#08090e'
         c.stroke(lead)
@@ -155,6 +155,8 @@ export function sensorArtwork(kind: SensorKind) {
         c.strokeStyle = '#ffffff40'
         c.stroke(lead)
       }
+      c.save()
+      c.scale(w / 182, h / 78)
       rect(-91, -39, 182, 78, 5, linear(-40, 39, 22, -78, ['#101116', '#25282e', '#464a52']), '#16181e')
       for (const x of [-82, 82]) for (const y of [-30, 30]) {
         disc(x, y, 5.6, linear(x, y - 5, 0, 10, ['#090a0f', '#696c73']))
@@ -170,6 +172,7 @@ export function sensorArtwork(kind: SensorKind) {
       rect(-25, -22, 69, 44, 22, '#21242b', '#080a0d')
       disc(9, 0, 21, radial(9, 0, 21, ['#34373e', '#080a0d', '#282c34']), '#08090d', 1.6)
       disc(9, 0, 16, radial(9, 0, 16, ['#3c4047', '#26292f', '#16191e']), '#090a0f', 1.4)
+      c.restore()
       break
     }
     case 'max98357a': {

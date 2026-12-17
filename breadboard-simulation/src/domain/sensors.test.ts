@@ -39,7 +39,7 @@ describe('external module geometry and persistence', () => {
   it('clears the board when restoring speakers with old bottom leads', () => {
     const speaker = { ...sensor, kind: 'speaker-3070', position: { x: -99, y: 200 } }
     const restored = parseDocument({ ...createEmptyDocument(), sensors: [speaker] })
-    expect(restored.sensors![0]!.position).toEqual({ x: -133, y: 200 })
+    expect(restored.sensors![0]!.position).toEqual({ x: -290, y: 200 })
     expect(parseDocument(restored)).toEqual(restored)
   })
   it('routes the amplifier to the right-side speaker leads and preserves audio and LCD pin layouts', () => {
@@ -50,7 +50,7 @@ describe('external module geometry and persistence', () => {
     const sensors: ExternalSensor[] = [
       { id: 'amp', kind: 'max98357a', position: { x: 170, y: -160 }, rotation: 0 },
       { id: 'sp', kind: 'speaker-3070', position: { x: 170, y: -360 }, rotation: 0 },
-      { id: 'mic', kind: 'inmp441', position: { x: 420, y: -350 }, rotation: 0 },
+      { id: 'mic', kind: 'inmp441', position: { x: 560, y: -350 }, rotation: 0 },
       { id: 'lcd', kind: 'st7789', position: { x: 420, y: -145 }, rotation: 0 },
     ]
     const sensorWires = [0, 1].map<SensorWire>(pin => ({
@@ -64,7 +64,7 @@ describe('external module geometry and persistence', () => {
       const path = paths.get('audio-' + i)!
       noBacktracking(path)
       expect(path.at(-2)!.x).toBeGreaterThan(path.at(-1)!.x)
-      expect(path.at(-1)!.x).toBeGreaterThan(sensors[1]!.position.x + 91)
+      expect(path.at(-1)!.x).toBeGreaterThan(sensors[1]!.position.x + SENSOR_MODELS['speaker-3070'].width / 2)
       expect(path.at(-1)!.y).toBe(sensors[1]!.position.y + (i === 0 ? -9 : 9))
     }
     for (const module of sensors) for (const rotation of [0, 90, 180, 270] as const) {

@@ -13,7 +13,7 @@ export function Esp32S3Body({ points, selected }: { points: Point[]; selected: b
   return (
     <Group>
       {selected && <Rect x={antennaLeft - 4} y={top - 4} width={right - antennaLeft + 12} height={bottom - top + 8} cornerRadius={10} stroke="#f5b83b" strokeWidth={2} />}
-      <Rect x={left} y={top} width={right - left} height={bottom - top} cornerRadius={7} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 355, y: 180 }} fillLinearGradientColorStops={[0, '#35494b', .5, '#203739', 1, '#11222c']} stroke="#101b17" strokeWidth={2} shadowColor="#000" shadowBlur={6} shadowOpacity={0.3} shadowOffsetY={3} />
+      <Rect x={left} y={top} width={right - left} height={bottom - top} cornerRadius={7} fill="#202d29" stroke="#101b17" strokeWidth={2} shadowColor="#000" shadowBlur={6} shadowOpacity={0.3} shadowOffsetY={3} />
       <Rect x={left + 3} y={top + 3} width={right - left - 6} height={bottom - top - 6} cornerRadius={5} stroke="#52645a" strokeWidth={0.7} />
       {/* PCB antenna projects beyond the left edge; the metal shield intentionally has no model text. */}
       <Rect x={antennaLeft} y={centerY - 66} width={40} height={132} fill="#17201b" stroke="#938563" strokeWidth={0.8} cornerRadius={2} />
@@ -27,17 +27,8 @@ export function Esp32S3Body({ points, selected }: { points: Point[]; selected: b
         ]}
         stroke="#bc9a51" strokeWidth={3.2} lineJoin="miter"
       />
-      <Rect x={left + 2} y={centerY - 65} width={158} height={130} cornerRadius={4} stroke="#a2aaa5" strokeWidth={1.5} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 158, y: 130 }} fillLinearGradientColorStops={[0, '#9faeb7', .23, '#e7ecef', .52, '#b8c4cd', .72, '#dbe2e7', 1, '#8797a3']} />
+      <Rect x={left + 2} y={centerY - 65} width={158} height={130} cornerRadius={4} stroke="#a2aaa5" strokeWidth={1.5} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 158, y: 130 }} fillLinearGradientColorStops={[0, '#e0e3de', 0.45, '#b7bfbb', 1, '#8d9994']} />
       <Rect x={left + 6} y={centerY - 61} width={150} height={122} cornerRadius={3} stroke="#edf0e9" strokeWidth={0.6} />
-      {[-1, 1].flatMap(side => [15, 146].map(x =>
-        <Circle key={side + '-' + x} x={left + x} y={centerY + side * 52} radius={3.1} fill="#8899a4" stroke="#eff4f7" strokeWidth={.9} />
-      ))}
-      {[-1, 1].map(side => <Group key={side} x={left + 231} y={centerY + side * 43}>
-        {[0, 12, 24].map(y => <Group key={y} y={y - 12}>
-          <Rect x={-9} y={-3.5} width={18} height={7} cornerRadius={1} fill="#cad4d7" />
-          <Rect x={-5} y={-4} width={10} height={8} cornerRadius={1} fill={y === 0 ? '#c89d68' : '#171a20'} />
-        </Group>)}
-      </Group>)}
       {/* Long two-row USB bridge package, to the right of the buttons. */}
       <Group x={left + 298} y={centerY - 48} scaleX={1.1} scaleY={1.1}>
         {[-1, 1].flatMap((side) => Array.from({ length: 8 }, (_, index) => (
@@ -58,9 +49,7 @@ export function Esp32S3Body({ points, selected }: { points: Point[]; selected: b
       {[-1, 1].map((side) => (
         <Group key={side}>
           <Text x={right - 60} y={centerY + side * 46 - 7} width={18} height={14} verticalAlign="middle" text={side < 0 ? 'UART' : 'USB'} fontFamily="monospace" fontSize={7} align="right" fill="#d7dfce" />
-          <Rect x={right - 38} y={centerY + side * 46 - 28} width={46} height={56} cornerRadius={4} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 0, y: 56 }} fillLinearGradientColorStops={[0, '#677680', .15, '#f4f6f7', .5, '#b4c0cb', .8, '#ebf0f4', 1, '#768691']} stroke="#65737e" strokeWidth={1} />
-          <Rect x={right + 1} y={centerY + side * 46 - 25} width={6} height={50} cornerRadius={3} fill="#303b47" stroke="#fff" strokeWidth={.8} />
-          {[-10, 10].map(dy => <Rect key={dy} x={right - 30} y={centerY + side * 46 + dy - 3} width={12} height={6} cornerRadius={1.5} fill="#647480" stroke="#e9eff4" strokeWidth={.8} />)}
+          <Rect x={right - 38} y={centerY + side * 46 - 28} width={46} height={56} cornerRadius={4} fill="#bdc6c1" stroke="#85928a" strokeWidth={1} />
         </Group>
       ))}
       {/* Simple yellow tantalum capacitor beside the RGB LED. */}
