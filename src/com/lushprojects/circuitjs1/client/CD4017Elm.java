@@ -21,8 +21,8 @@ class CD4017Elm extends ChipElm {
     private static final double R_OFF = 1e10;
     private static final double R_SUPPLY = 1e6;
     private boolean powered;
-    // Trial state is derived from the last accepted time step, never from another
-    // Newton iteration. Only stepFinished commits it (also safe on step retries).
+    // Count from the last accepted step. Only stepFinished commits the result.
+    private boolean resetSeenThisStep;
     private int nextCounter;
     private boolean nextClock;
     private boolean nextReset;
@@ -122,6 +122,12 @@ class CD4017Elm extends ChipElm {
     }
 
     @Override
+    void startIteration() {
+        // A retry with a smaller time step must sample RESET afresh.
+        resetSeenThisStep = false;
+    }
+
+    @Override
     void execute() {
         boolean wasTrialPowered = nextPowered;
         nextPowered = getVoltageDiff() >= MIN_SUPPLY;
@@ -132,8 +138,11 @@ class CD4017Elm extends ChipElm {
         }
         nextClock = pins[1].value;
         nextReset = pins[5].value;
+        // Qn -> RESET produces a pulse that disappears as soon as Q0 goes high.
+        // Remember it across solver iterations so the same CLK edge cannot count again.
+        resetSeenThisStep |= nextReset;
         nextCounter = counter;
-        if (!nextPowered || !powered || nextReset) {
+        if (!nextPowered || !powered || resetSeenThisStep) {
             nextCounter = 0;
         } else if (!pins[4].value && !lastClock && nextClock) {
             nextCounter = (counter + 1) % 10;
@@ -227,6 +236,7 @@ class CD4017Elm extends ChipElm {
         lastClock = false;
         lastReset = false;
         powered = nextPowered = false;
+        resetSeenThisStep = false;
         nextCounter = 0;
         nextClock = nextReset = false;
         calculateCurrent();

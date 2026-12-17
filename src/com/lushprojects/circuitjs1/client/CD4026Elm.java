@@ -46,8 +46,8 @@ class CD4026Elm extends ChipElm {
     
     // 芯片的当前计数值(0-9)
     private int counter;
-    // 上一个时钟状态
-    private boolean lastClock;
+    private int nextCounter;
+    private boolean resetSeenThisStep;
     // 上一个复位状态
     private boolean lastReset;
     // 时钟被禁用状态
@@ -167,70 +167,62 @@ class CD4026Elm extends ChipElm {
     @Override
     int getVoltageSourceCount() { return 10; }
     
-    /**
-     * 执行芯片逻辑
-     */
+    // 输出变化时继续求解，让反馈信号在本步内到达 RST。
+    @Override
+    boolean nonLinear() { return true; }
+
+    @Override
+    void writeOutput(int pin, boolean value) {
+        if (pins[pin].value != value) sim.converged = false;
+        super.writeOutput(pin, value);
+    }
+
+    @Override
+    void startIteration() {
+        resetSeenThisStep = false;
+    }
+
     @Override
     void execute() {
-        // 检查复位引脚
-        boolean reset = pins[14].value; // 引脚15 (RST)
-        if (reset && !lastReset) {
-            counter = 0; // 复位计数器
+        // 段输出回接 RST 时，归零会让复位信号消失。本步内记住该脉冲，避免同一时钟沿再次计数。
+        resetSeenThisStep |= pins[14].value;
+        nextCounter = counter;
+        if (resetSeenThisStep) {
+            nextCounter = 0;
+        } else if (!pins[1].value && !lastClock && pins[0].value) {
+            nextCounter = (counter + 1) % 10;
         }
-        lastReset = reset;
-        
-        // 检查时钟禁用和输出使能
-        clockInhibit = pins[1].value; // 引脚2 (INH)
-        enableDisplay = pins[2].value; // 引脚3 (DEI)
-        
-        // 检查时钟上升沿
-        boolean currentClockState = pins[0].value; // 引脚1 (CLK)
-        // 计算有效的时钟边沿条件，这个条件将用于计数和CO
-        boolean validClockEdgeForCount = currentClockState && !lastClock && !clockInhibit;
 
-        if (validClockEdgeForCount) {
-            // 时钟上升沿，计数加1
-            counter = (counter + 1) % 10;
-        }
-        lastClock = currentClockState; // 为下一个周期更新lastClock
-        
+        boolean displayEnabled = pins[2].value;
         // 输出使能引脚(DEO)应该与输入使能引脚(DEI)保持一致
-        writeOutput(3, enableDisplay);
+        writeOutput(3, displayEnabled);
         
         // 进位输出 (CO - 引脚5) - 当计数为0-4时输出高电平，5-9时输出低电平
-        writeOutput(4, counter <= 4);
+        writeOutput(4, nextCounter <= 4);
         
         // 无门C段输出 - 当计数不为2时为高电平
-        writeOutput(13, counter != 2); // 引脚14 (UCS)
+        writeOutput(13, nextCounter != 2); // 引脚14 (UCS)
         
-        // 如果显示使能，则根据当前计数值设置七段显示输出
-        if (enableDisplay) {
-            // f段输出 (引脚6  -> pins[5])  驱动 segments[counter][0]
-            writeOutput(5, segments[counter][0]);
-            // g段输出 (引脚7  -> pins[6])  驱动 segments[counter][1]
-            writeOutput(6, segments[counter][1]);
-            // d段输出 (引脚9  -> pins[8])  驱动 segments[counter][2]
-            writeOutput(8, segments[counter][2]);
-            // a段输出 (引脚10 -> pins[9])  驱动 segments[counter][3]
-            writeOutput(9, segments[counter][3]);
-            // e段输出 (引脚11 -> pins[10]) 驱动 segments[counter][4]
-            writeOutput(10, segments[counter][4]);
-            // b段输出 (引脚12 -> pins[11]) 驱动 segments[counter][5]
-            writeOutput(11, segments[counter][5]);
-            // c段输出 (引脚13 -> pins[12]) 驱动 segments[counter][6]
-            writeOutput(12, segments[counter][6]);
-        } else {
-            // 显示禁用，所有段输出为低
-            writeOutput(5, false);  // f (引脚6)
-            writeOutput(6, false);  // g (引脚7)
-            writeOutput(8, false);  // d (引脚9)
-            writeOutput(9, false);  // a (引脚10)
-            writeOutput(10, false); // e (引脚11)
-            writeOutput(11, false); // b (引脚12)
-            writeOutput(12, false); // c (引脚13)
-        }
+        // 七段译码表的顺序为 f, g, d, a, e, b, c，跳过 8 脚 GND。
+        boolean[] digit = segments[nextCounter];
+        writeOutput(5, displayEnabled && digit[0]);
+        writeOutput(6, displayEnabled && digit[1]);
+        writeOutput(8, displayEnabled && digit[2]);
+        writeOutput(9, displayEnabled && digit[3]);
+        writeOutput(10, displayEnabled && digit[4]);
+        writeOutput(11, displayEnabled && digit[5]);
+        writeOutput(12, displayEnabled && digit[6]);
     }
-    
+
+    @Override
+    void stepFinished() {
+        counter = nextCounter;
+        lastClock = pins[0].value;
+        lastReset = pins[14].value;
+        clockInhibit = pins[1].value;
+        enableDisplay = pins[2].value;
+    }
+
     /**
      * 保存芯片状态
      */
@@ -246,7 +238,8 @@ class CD4026Elm extends ChipElm {
     @Override
     void reset() {
         super.reset();
-        counter = 0;
+        resetSeenThisStep = false;
+        counter = nextCounter = 0;
         lastClock = false;
         lastReset = false;
         clockInhibit = false;
@@ -263,7 +256,7 @@ class CD4026Elm extends ChipElm {
         arr[2] = "CLK = " + (pins[0].value ? "高" : "低");
         arr[3] = "INH = " + (pins[1].value ? "高" : "低") + 
                  " DEI = " + (pins[2].value ? "高" : "低");
-        arr[4] = "RST = " + (pins[12].value ? "高" : "低");
+        arr[4] = "RST = " + (pins[14].value ? "高" : "低");
         arr[5] = "CO = " + (pins[4].value ? "高" : "低") + 
                  " DEO = " + (pins[3].value ? "高" : "低");
     }
