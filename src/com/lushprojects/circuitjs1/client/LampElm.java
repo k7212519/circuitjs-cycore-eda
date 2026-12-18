@@ -28,8 +28,8 @@ class LampElm extends CircuitElm {
 	public LampElm(int xx, int yy) {
 	    super(xx, yy);
 	    temp = roomTemp;
-	    nom_pow = 100;
-	    nom_v = 120;
+	    nom_pow = .5;
+	    nom_v = 5;
 	    warmTime = .4;
 	    coolTime = .4;
 	    startIteration(); // set resistance
