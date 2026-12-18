@@ -47,7 +47,7 @@
 }
 
 .dialog-btn-primary {
-    background-color: #5e35b1;
+    background-color: var(--primary);
     color: white;
     border: none;
 }
@@ -66,11 +66,11 @@
 }
 
 .project-item:hover {
-    background-color: #f8f0ff;
+    background-color: var(--hover);
 }
 
 .project-item.selected {
-    background-color: #f0e6ff;
+    background-color: var(--selected);
 }
 
 /* 保存项目对话框 */
@@ -100,7 +100,7 @@
 
 #project-save-dialog h2 {
     margin-top: 0; 
-    color: #5e35b1; 
+    color: var(--primary);
     text-align: center;
 }
 
@@ -109,7 +109,7 @@
     width: 40px; 
     height: 40px; 
     border: 4px solid #f3f3f3; 
-    border-top: 4px solid #5e35b1; 
+    border-top: 4px solid var(--primary);
     border-radius: 50%; 
     animation: spin 1s linear infinite; 
     margin: 0 auto 10px;
@@ -137,7 +137,7 @@
 
 .confirm-button {
     padding: 8px 16px; 
-    background-color: #5e35b1; 
+    background-color: var(--primary);
     color: white; 
     border: none; 
     border-radius: 4px; 
@@ -279,7 +279,7 @@ body.dark-mode .project-item:hover {
 }
 
 body.dark-mode .project-item.selected {
-    background-color: #3c2e63; /* 暗紫色 */
+    background-color: var(--selected); /* 暗紫色 */
 }
 
 body.dark-mode #project-save-dialog {
@@ -359,4 +359,4 @@ body.dark-mode .gwt-DialogBox.modern-dialog .Caption {
 .gwt-DialogBox .dialogMiddleCenter {
     background: none !important;
     background-image: none !important;
-} 
+}

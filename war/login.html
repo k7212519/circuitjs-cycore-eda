@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/png" sizes="48x48" href="img/favicon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYCORE电路芯片仿真系统</title>
     <style>
@@ -14,14 +15,14 @@
             --error-color: #dc3545;
             --success-color: #28a745;
         }
-        
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
             font-family: 'Arial', 'Microsoft YaHei', sans-serif;
         }
-        
+
         body {
             position: relative;
             background: url('img/background.svg') no-repeat center center fixed;
@@ -33,7 +34,7 @@
             min-height: 100vh;
             padding: 20px;
         }
-        
+
         body::before {
             content: '';
             position: absolute;
@@ -45,7 +46,7 @@
             filter: blur(1px);
             z-index: -1;
         }
-        
+
         .login-container {
             width: 100%;
             max-width: 1048px;
@@ -56,7 +57,7 @@
             display: flex;
             overflow: hidden;
         }
-        
+
         .login-form-container {
             width: 35%;
             min-width: 320px;
@@ -65,12 +66,12 @@
             flex-direction: column;
             justify-content: space-between;
         }
-        
+
         #loginForm {
             width: 80%;
             margin: 0 auto;
         }
-        
+
         .login-banner {
             width: 65%;
             background: url('img/login_banner.svg') no-repeat center center;
@@ -78,26 +79,26 @@
             border-top-right-radius: 20px;
             border-bottom-right-radius: 20px;
         }
-        
+
         .header-section {
             margin-bottom: 0px;
         }
-        
+
         .logo-container {
             text-align: center;
             margin-bottom: 15px;
         }
-        
+
         .logo-img {
             max-width: 75%;
             max-height: 60px;
             margin-bottom: 0;
         }
-        
+
         .footer-section {
             height: 20px;
         }
-        
+
         h1 {
             color: var(--primary-color);
             text-align: center;
@@ -105,18 +106,18 @@
             margin-bottom: 20px;
             font-size: clamp(14px, 3.5vw, 20px);
         }
-        
+
         .form-group {
             margin-bottom: 20px;
         }
-        
+
         label {
             display: block;
             margin-bottom: 8px;
             color: #555;
             font-weight: 500;
         }
-        
+
         input {
             width: 100%;
             padding: clamp(8px, 2vw, 12px) clamp(10px, 3vw, 15px);
@@ -125,20 +126,20 @@
             border-radius: 4px;
             transition: border-color 0.3s ease;
         }
-        
+
         input:focus {
             outline: none;
             border-color: var(--primary-color);
             box-shadow: 0 0 0 2px rgba(94, 53, 177, 0.2);
         }
-        
+
         .error-message {
             color: var(--error-color);
             font-size: 14px;
             margin-top: 5px;
             display: none;
         }
-        
+
         .login-btn {
             width: 100%;
             padding: clamp(10px, 2vw, 12px);
@@ -151,16 +152,16 @@
             cursor: pointer;
             transition: background-color 0.3s;
         }
-        
+
         .login-btn:hover {
             background-color: var(--primary-hover);
         }
-        
+
         .login-btn:disabled {
             background-color: var(--primary-light);
             cursor: not-allowed;
         }
-        
+
         .register-btn-link {
             display: block;
             width: 100%;
@@ -175,40 +176,40 @@
             text-align: center;
             transition: all 0.3s;
         }
-        
+
         .register-btn-link:hover {
             background-color: var(--primary-color);
             color: white;
         }
-        
+
         .remember-forgot-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
         }
-        
+
         .remember-me {
             display: flex;
             align-items: center;
         }
-        
+
         .forgot-password a {
             color: var(--primary-color);
             text-decoration: none;
             font-size: 14px;
             font-weight: 500;
         }
-        
+
         .forgot-password a:hover {
             text-decoration: underline;
         }
-        
+
         .remember-me input {
             width: auto;
             margin-right: 10px;
         }
-        
+
         .loading {
             display: inline-block;
             width: 20px;
@@ -220,11 +221,11 @@
             margin-left: 10px;
             vertical-align: middle;
         }
-        
+
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
-        
+
         /* 响应式布局 */
         @media (max-width: 920px) {
             .login-container {
@@ -232,14 +233,14 @@
                 min-height: auto;
                 max-width: 100%;
             }
-            
+
             .login-form-container {
                 width: 100%;
                 min-width: 100%;
                 padding: 30px 20px;
                 order: 2;
             }
-            
+
             .login-banner {
                 width: 100%;
                 height: 280px;
@@ -248,59 +249,59 @@
                 border-bottom-right-radius: 0;
                 order: 1;
             }
-            
+
             #loginForm {
                 width: 90%;
             }
-            
+
             .form-group {
                 margin-bottom: 15px;
             }
-            
+
             .header-section {
                 margin-bottom: 0;
             }
-            
+
             .footer-section {
                 height: 10px;
             }
-            
+
             .logo-img {
                 max-width: 65%;
                 max-height: 55px;
             }
         }
-        
+
         @media (max-width: 480px) {
             .login-container {
                 border-radius: 15px;
             }
-            
+
             .login-banner {
                 height: 180px;
                 border-top-right-radius: 15px;
                 border-top-left-radius: 15px;
             }
-            
+
             .login-form-container {
                 padding: 20px 15px;
             }
-            
+
             #loginForm {
                 width: 100%;
             }
-            
+
             .logo-img {
                 max-width: 60%;
                 max-height: 20px;
             }
-            
+
             h1 {
                 margin-top: 10px;
                 margin-bottom: 15px;
                 font-size: clamp(14px, 3vw, 18px);
             }
-            
+
             .remember-me {
                 margin-bottom: 15px;
             }
@@ -316,20 +317,20 @@
         </div>
         <h1>EDA 芯片电路仿真系统</h1>
             </div>
-        
+
         <form id="loginForm">
             <div class="form-group">
                 <label for="username">用户名</label>
                 <input type="text" id="username" name="username" required autocomplete="username">
                 <div class="error-message" id="username-error">请输入用户名</div>
             </div>
-            
+
             <div class="form-group">
                 <label for="password">密码</label>
                 <input type="password" id="password" name="password" required autocomplete="current-password">
                 <div class="error-message" id="password-error">请输入密码</div>
             </div>
-            
+
                             <div class="remember-forgot-row">
             <div class="remember-me">
                 <input type="checkbox" id="remember" name="remember">
@@ -339,10 +340,10 @@
                     <a href="account-recover.html">忘记密码？</a>
                 </div>
             </div>
-            
+
             <button type="submit" class="login-btn" id="login-btn">登录</button>
             <div id="login-error" class="error-message" style="text-align: center; margin-top: 15px;"></div>
-                
+
                 <div class="register-link" style="margin-top: 15px;">
                     <a href="register.html" class="register-btn-link">注册新账号</a>
                 </div>
@@ -350,12 +351,12 @@
                     <a href="#" id="offline-link" style="color: var(--primary-color); text-decoration: underline; font-weight: 600; font-size: 13px;">访客模式</a>
                 </div>
         </form>
-            
+
             <div class="footer-section"></div>
         </div>
         <div class="login-banner"></div>
     </div>
-    
+
     <script src="api.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
@@ -369,14 +370,14 @@
             const rememberMe = document.getElementById('remember');
             const offlineLink = document.getElementById('offline-link');
 
+            const circuitUrl = new URL('circuitjs.html', document.baseURI);
             // 面包板等独立页面登录后可安全返回来源页面；仅允许当前源，避免开放重定向。
             function redirectToRequestedPageOrCircuit(requestedUrl = sessionStorage.getItem('redirect_after_login')) {
                 sessionStorage.removeItem('redirect_after_login');
                 if (requestedUrl) {
                     try {
-                        const target = new URL(requestedUrl, window.location.href);
-                        const circuitPath = new URL('circuitjs.html', window.location.href).pathname;
-                        const allowedPaths = [circuitPath, '/circuit/breadboard/', '/circuit/breadboard/index.html'];
+                        const target = new URL(requestedUrl, document.baseURI);
+                        const allowedPaths = [circuitUrl.pathname, '/circuit/breadboard/', '/circuit/breadboard/index.html'];
                         if (target.origin === window.location.origin && allowedPaths.includes(target.pathname)) {
                             sessionStorage.removeItem('redirect_after_login');
                             window.location.replace(target.href);
@@ -387,16 +388,16 @@
                     }
                     sessionStorage.removeItem('redirect_after_login');
                 }
-                window.location.replace(new URL('circuitjs.html', window.location.href).href);
+                window.location.replace(circuitUrl.href);
             }
-            
+
             // 从localStorage获取保存的用户名（如果有）
             const savedUsername = localStorage.getItem('saved_username');
             if (savedUsername) {
                 usernameInput.value = savedUsername;
                 rememberMe.checked = true;
             }
-            
+
             // 启动时基于本地token自动验证登录（同时检查sessionStorage和localStorage）
             const token = sessionStorage.getItem('eda_token') || localStorage.getItem('eda_token');
             if (token) {
@@ -413,14 +414,14 @@
                                 loginTime: new Date().toISOString()
                             };
                             localStorage.setItem('eda_user', JSON.stringify(userData));
-                            
+
                             // 根据token来源决定userId存储位置
                             if (sessionStorage.getItem('eda_token')) {
                                 sessionStorage.setItem('userId', data.data.userId);
                             } else {
                                 localStorage.setItem('userId', data.data.userId);
                             }
-                            
+
                             sessionStorage.setItem('authenticated', 'true');
                             sessionStorage.removeItem('offline_mode');
 
@@ -461,54 +462,54 @@
                         loginError.style.display = 'block';
                     });
             }
-            
+
             // 表单验证
             function validateForm() {
                 let isValid = true;
-                
+
                 if (!usernameInput.value.trim()) {
                     usernameError.style.display = 'block';
                     isValid = false;
                 } else {
                     usernameError.style.display = 'none';
                 }
-                
+
                 if (!passwordInput.value) {
                     passwordError.style.display = 'block';
                     isValid = false;
                 } else {
                     passwordError.style.display = 'none';
                 }
-                
+
                 return isValid;
             }
-            
+
             // 在输入字段发生变化时进行验证
             usernameInput.addEventListener('input', function() {
                 if (usernameInput.value.trim()) {
                     usernameError.style.display = 'none';
                 }
             });
-            
+
             passwordInput.addEventListener('input', function() {
                 if (passwordInput.value) {
                     passwordError.style.display = 'none';
                 }
             });
-            
+
             // 处理登录表单提交
             loginForm.addEventListener('submit', function(e) {
                 e.preventDefault();
-                
+
                 if (!validateForm()) {
                     return;
                 }
-                
+
                 // 禁用登录按钮，显示加载状态
                 loginBtn.disabled = true;
                 const originalBtnText = loginBtn.innerHTML;
                 loginBtn.innerHTML = '登录中... <span class="loading"></span>';
-                
+
                 // 发送登录请求到后端API
                 API.login({
                     username: usernameInput.value,
@@ -528,7 +529,7 @@
                             localStorage.removeItem('saved_username');
                             localStorage.removeItem('saved_password');
                         }
-                        
+
                         // 保存token和用户信息（按记住我选项决定持久化或会话）
                         // 确保token格式正确，不含额外空格
                         const token = data.data.token ? data.data.token.trim() : "";
@@ -540,7 +541,7 @@
                             expireTime: data.data.expireTime,
                             loginTime: new Date().toISOString()
                         };
-                        
+
                         // token存储
                         if (rememberMe.checked) {
                             localStorage.setItem('eda_token', token);
@@ -549,7 +550,7 @@
                             sessionStorage.setItem('eda_token', token);
                             localStorage.removeItem('eda_token');
                         }
-                        
+
                         // userId 持久化，便于跨会话恢复（只在记住我时持久化，否则仅本会话）
                         if (rememberMe.checked) {
                             localStorage.setItem('userId', data.data.userId);
@@ -557,7 +558,7 @@
                             sessionStorage.setItem('userId', data.data.userId);
                             localStorage.removeItem('userId');
                         }
-                        
+
                         localStorage.setItem('eda_user', JSON.stringify(userData));
                         sessionStorage.setItem('authenticated', 'true');
                         // 清理离线模式标志
@@ -572,17 +573,17 @@
                             window.location.href = 'activate.html';
                             return;
                         }
-                        
+
                         // 检查是否有来自保存功能的重定向
                         const pendingSaveCircuit = sessionStorage.getItem('pending_save_circuit');
                         const returnUrl = sessionStorage.getItem('return_url');
-                        
+
                         if (pendingSaveCircuit && returnUrl) {
                             // 有待保存的电路，将数据保存到会话，并重定向回原页面
                             sessionStorage.removeItem('pending_save_circuit');
                             sessionStorage.removeItem('return_url');
                             sessionStorage.setItem('circuit_to_save', pendingSaveCircuit);
-                            
+
                             console.log("检测到有待保存的电路，重定向回原页面");
                             redirectToRequestedPageOrCircuit(returnUrl);
                         } else {
@@ -619,7 +620,7 @@
                         localStorage.removeItem('userId');
                         sessionStorage.removeItem('authenticated');
                         // 直接进入仿真页
-                        window.location.replace(new URL('circuitjs.html', window.location.href).href);
+                        window.location.replace(circuitUrl.href);
                     }
                 });
             }

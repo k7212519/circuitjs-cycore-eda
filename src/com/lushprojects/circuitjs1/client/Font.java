@@ -23,14 +23,20 @@ package com.lushprojects.circuitjs1.client;
 
 class Font {
 	static final int BOLD=1;
+	// Canvas cannot inherit a CSS variable directly. Resolve the UI font once.
+	static final String UI_FAMILY = readUiFamily();
+
+	private static native String readUiFamily() /*-{
+		return $wnd.getComputedStyle($doc.body).fontFamily || "system-ui, sans-serif";
+	}-*/;
 	
 	String fontname;
 	int size;
 	
 	public Font(String name, int style, int size){
 		String styleStr="normal ";
-		if (name=="SansSerif")
-			name="sans-serif";
+		if ("SansSerif".equals(name) || "normal".equals(name))
+			name = UI_FAMILY;
 		if ((style & BOLD) !=0)
 			styleStr="bold ";
 		fontname=styleStr+size+"px "+name;

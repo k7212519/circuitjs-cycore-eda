@@ -66,7 +66,7 @@ Open `http://127.0.0.1:8080/`. Do not open the HTML via `file://`.
 
 ```text
 site/
-├── index.html                 # 跳转到 /circuit/circuitjs.html
+├── index.html                 # 直接显示登录页
 └── circuit/
     ├── index.html
     ├── circuitjs.html
@@ -87,8 +87,9 @@ site/
   删除旧的 `location = /circuit` 和 `location ^~ /circuit/` alias 配置，
   由真实的 `circuit/` 目录处理请求。目录默认页使用 `index.html`。
 - 不要配置把现有静态资源强制改写为根目录 `index.html` 的兜底规则。
-- 旧版根路径入口改为 `/circuit/circuitjs.html`；网站首页会自动跳转。
-- `site/` 是生成目录，不要直接维护其中的文件。首页源文件在 `deployment/index.html`。
+- `/` 和 `/circuit/` 直接显示登录页，登录成功或选择访客模式后进入仿真器。
+- `site/` 是生成目录，不要直接维护其中的文件。两个首页与 `/circuit/login.html`
+  均由 `war/login.html` 生成，根首页使用 `/circuit/` 作为相对路径的基准。
 
 发布后检查 `/circuit/login.html`、`/circuit/circuitjs.html` 和
 `/circuit/breadboard/`，确认 `/circuit/breadboard/assets/` 的 JS 请求返回

@@ -134,10 +134,16 @@ task makeSite(type: Sync) {
     description 'Build the complete static site under ./site/circuit with a root entry page.'
     dependsOn 'compileGwt', 'breadboardBuild'
     into siteDir
-    from('deployment') {
-        include 'index.html'
+    // Serve the login form as the first document at both / and /circuit/.
+    from('war/login.html') {
+        rename 'login.html', 'index.html'
+        filteringCharset = 'UTF-8'
+        filter { String line -> line.replace('<head>', '<head>\n    <base href="/circuit/">') }
     }
     into('circuit') {
+        from('war/login.html') {
+            rename 'login.html', 'index.html'
+        }
         from 'war'
         from 'build/gwt/out'
         exclude 'gwt/**', 'WEB-INF/**', '**/.DS_Store'

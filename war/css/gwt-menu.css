@@ -1,114 +1,70 @@
-/* gwt-menu.css - GWT菜单栏的下拉菜单现代简约样式 */
-
-/* 下拉菜单现代样式 */
-.modern-submenu {
-  border: none !important;
-  border-radius: 6px !important;
-  overflow: hidden !important;
+/* GWT uses the same menu table for dropdowns and context menus. */
+.gwt-MenuBarPopup, .gwt-PopupPanel.menuPopup {
+    background: var(--popover) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 13px !important;
+    box-shadow: var(--shadow) !important;
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+    overflow: hidden;
+    z-index: 1002;
 }
 
-/* 弹出菜单样式 */
-.gwt-MenuBarPopup {
-  border-radius: 6px !important;
-  border: none !important;
-  overflow: hidden !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12) !important;
-  animation: menuFadeIn 0.15s ease-out !important;
-}
-
-@keyframes menuFadeIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+.gwt-MenuBarPopup > div, .gwt-PopupPanel.menuPopup > div {
+    max-height: calc(100vh - 56px);
+    overflow: auto;
 }
 
 .gwt-MenuBarPopup .menuPopupMiddleCenter {
-  background-color: #ffffff !important;
-  border: none !important;
-  border-radius: 6px !important;
-  padding: 4px 0 !important;
-  min-width: 240px !important;
+    min-width: 232px;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
 }
 
-.gwt-MenuBarPopup .menuPopupTopCenter,
-.gwt-MenuBarPopup .menuPopupBottomCenter,
-.gwt-MenuBarPopup .menuPopupTopLeft,
-.gwt-MenuBarPopup .menuPopupTopRight,
-.gwt-MenuBarPopup .menuPopupBottomLeft,
-.gwt-MenuBarPopup .menuPopupBottomRight,
-.gwt-MenuBarPopup .menuPopupMiddleLeft,
-.gwt-MenuBarPopup .menuPopupMiddleRight {
-  background-color: transparent !important;
-  background-image: none !important;
-  border: none !important;
+.gwt-MenuBarPopup td[class^="menuPopup"]:not(.menuPopupMiddleCenter) {
+    background: transparent !important;
+    border: 0 !important;
 }
 
-/* 菜单项分隔符样式 */
-.gwt-MenuItemSeparator {
-  border: none !important;
-  margin: 6px 8px !important;
-  height: 1px !important;
+.gwt-MenuBarPopup table, .gwt-PopupPanel.menuPopup table {
+    width: 100%;
+    border: 0;
+    border-spacing: 0;
 }
 
-.gwt-MenuItemSeparator .menuSeparatorInner {
-  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
-  height: 1px !important;
+body .gwt-MenuBar-vertical {
+    background: transparent;
+    border: none;
 }
 
-/* 菜单项样式 - 只应用于弹出菜单 */
-.gwt-MenuBarPopup .gwt-MenuItem {
-  color: #333333 !important;
-  background-color: transparent !important;
-  padding: 8px 12px !important;
-  border: none !important;
-  transition: background-color 0.15s ease, color 0.15s ease !important;
-  font-size: 14px !important;
-  font-weight: normal !important;
+body .gwt-MenuBar-vertical .gwt-MenuItem {
+    color: var(--text);
+    font: 400 14px/1.25 var(--ui-font);
+    background: transparent;
+    padding: 7px 12px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
 }
 
-.gwt-MenuBarPopup .gwt-MenuItem-selected, 
-.gwt-MenuBarPopup .gwt-MenuItem:hover {
-  background-color: rgba(94, 53, 177, 0.08) !important; /* 浅色紫色背景 */
-  color: #5e35b1 !important;
-  border-radius: 3px !important;
+body .gwt-MenuBar-vertical .gwt-MenuItem-selected,
+body .gwt-MenuBar-vertical .gwt-MenuItem:hover,
+body .gwt-MenuBar-vertical .subMenuIcon-selected {
+    color: var(--accent);
+    background: var(--selected);
 }
 
-/* 禁用的菜单项 */
-.gwt-MenuBarPopup .gwt-MenuItem-disabled {
-  color: rgba(0, 0, 0, 0.38) !important;
-  opacity: 0.6 !important;
+body .gwt-MenuBar-vertical .gwt-MenuItem-disabled {
+    opacity: .45;
+    cursor: default;
 }
 
-/* 子菜单箭头样式 */
-.gwt-MenuBarPopup .subMenuIcon {
-  color: rgba(0, 0, 0, 0.54) !important;
-  font-size: 12px !important;
-  margin-right: 2px !important;
+body .gwt-MenuBar-vertical .menuSeparatorInner {
+    border-top: 1px solid var(--line);
+    margin: 3px 6px;
 }
-
-/* 上下文菜单样式 */
-.gwt-PopupPanel.menuPopup {
-  background-color: #ffffff !important;
-  border: none !important;
-  border-radius: 8px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
-}
-
-/* 菜单栏图标样式 - 只应用于下拉菜单 */
-.gwt-MenuBarPopup img {
-  opacity: 0.85 !important;
-  margin-right: 6px !important;
-}
-
-/* 移除表格边框 */
-.gwt-MenuBarPopup table {
-  border-collapse: collapse !important;
-  border: none !important;
-}
-
-.gwt-MenuBarPopup table td {
-  padding: 0 !important;
-  border: none !important;
-}
+.gwt-MenuBarPopup img { opacity: .8; margin-right: 6px; }
 
 /* 布局：左侧图标+文字，右侧快捷键 */
 .gwt-MenuBarPopup .menu-item-row {
@@ -130,58 +86,10 @@
 
 .gwt-MenuBarPopup .menu-item-shortcut {
   margin-left: 16px !important;
-  color: rgba(0, 0, 0, 0.45) !important;
+  color: var(--secondary) !important;
   font-size: 12px !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
-} 
-
-/* 统一条目宽度与容器一致，以及右键菜单与下拉菜单风格一致 */
-.gwt-MenuBarPopup table,
-.gwt-PopupPanel.menuPopup table {
-  width: 100% !important;
+  font-variant-numeric: tabular-nums;
 }
-
-.gwt-MenuBarPopup .gwt-MenuItem,
-.gwt-PopupPanel.menuPopup .gwt-MenuItem {
-  color: #333333 !important;
-  background-color: transparent !important;
-  padding: 8px 12px !important;
-  border: none !important;
-  transition: background-color 0.15s ease, color 0.15s ease !important;
-  font-size: 14px !important;
-  font-weight: normal !important;
-  display: block !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
-}
-
-.gwt-PopupPanel.menuPopup .menuPopupMiddleCenter {
-  background-color: #ffffff !important;
-  border: none !important;
-  border-radius: 6px !important;
-  padding: 4px 0 !important;
-}
-
-.gwt-PopupPanel.menuPopup .gwt-MenuItem-selected,
-.gwt-PopupPanel.menuPopup .gwt-MenuItem:hover,
-.gwt-MenuBarPopup .gwt-MenuItem-selected,
-.gwt-MenuBarPopup .gwt-MenuItem:hover {
-  background-color: rgba(94, 53, 177, 0.08) !important;
-  color: #5e35b1 !important;
-  border-radius: 3px !important;
-}
-
-/* 分隔符统一 */
-.gwt-PopupPanel.menuPopup .gwt-MenuItemSeparator {
-  border: none !important;
-  margin: 6px 8px !important;
-  height: 1px !important;
-}
-
-.gwt-PopupPanel.menuPopup .gwt-MenuItemSeparator .menuSeparatorInner {
-  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
-  height: 1px !important;
-} 
 
 /* 修复菜单项布局：左侧标签与右侧快捷键（仅作用于包含 white-space:nowrap 的包裹层） */
 .gwt-MenuBarPopup .gwt-MenuItem > div[style*="white-space:nowrap"] {
@@ -202,7 +110,7 @@
   gap: 8px !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-} 
+}
 
 /* 兼容绘制菜单中绝对定位的快捷键提示布局 */
 .gwt-MenuBarPopup .gwt-MenuItem {
@@ -227,4 +135,4 @@
   display: inline-block !important;
   min-width: 15px !important;
   text-align: center !important;
-} 
+}

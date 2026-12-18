@@ -34,7 +34,7 @@ class CD4017Elm extends ChipElm {
     @Override
     void drawLabel(Graphics g, int x, int y) {
         g.save();
-        g.setColor(Color.white);
+        g.setColor(whiteColor);
         g.setFont(new Font("SansSerif", 0, 7*csize));
         g.context.setTextBaseline("middle");
         g.context.setTextAlign("center");

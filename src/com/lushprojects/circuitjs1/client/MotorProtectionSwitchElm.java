@@ -150,7 +150,7 @@ class MotorProtectionSwitchElm extends CircuitElm {
 		g.drawLine(i*spx-q, 112, i*spx, 112);
 		g.drawLine(i*spx, 112, i*spx, 128);
 		g.setColor(Color.lightGray);
-		g.context.setFont("italic 30px serif");
+		g.context.setFont("italic 30px " + Font.UI_FAMILY);
 		g.context.setTextBaseline("middle");
 		g.context.setTextAlign("center");
 		g.drawString("I >", i*spx, 80+48+48/2);
@@ -167,7 +167,7 @@ class MotorProtectionSwitchElm extends CircuitElm {
 		g.drawLine(squareX, squareY+12*i, squareX+24, squareY+12*i);
 	    g.drawLine(squareX-spx/2, squareY+12, squareX, squareY+12);
 	    g.drawLine(squareX-spx/2, squareY, squareX-spx/2, squareY+24);
-	    g.context.setFont("normal 12px sans-serif");
+	    g.context.setFont(unitsFont.fontname);
 	    g.setColor(Color.white);
 	    g.drawString(label, 120, squareY+12);
 	    g.context.restore();

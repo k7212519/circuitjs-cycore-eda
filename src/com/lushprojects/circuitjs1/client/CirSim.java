@@ -34,7 +34,6 @@ import java.lang.Math;
 
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.user.client.ui.Button;
-import com.google.gwt.user.client.ui.CellPanel;
 import com.google.gwt.user.client.ui.DockLayoutPanel;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.Label;
@@ -114,12 +113,6 @@ public class CirSim implements MouseDownHandler, MouseMoveHandler, MouseUpHandle
 ClickHandler, DoubleClickHandler, ContextMenuHandler, NativePreviewHandler,
 MouseOutHandler, MouseWheelHandler {
 
-    // 颜色常量定义
-    public static final String COLOR_BLUE = "#1075de";
-    public static final String COLOR_WHITE = "#ffffff";
-    public static final String COLOR_BLACK = "#000000";
-    public static final String COLOR_DARK_BG = "#303030";
-    
     Random random;
     Button resetButton;
     Button runStopButton;
@@ -151,7 +144,7 @@ MouseOutHandler, MouseWheelHandler {
     private Scrollbar speedBar;
     private Scrollbar currentBar;
     private Scrollbar powerBar;
-    private FlowPanel logoPanel;
+    private Label runStatus;
     MenuBar elmMenuBar;
     public MenuBar getElmMenuBar() { return elmMenuBar; }
     MenuItem elmEditMenuItem;
@@ -206,6 +199,8 @@ MouseOutHandler, MouseWheelHandler {
     static final int MODE_SELECT = 6;
     static final int MODE_DRAG_SPLITTER = 7;
     static final int infoWidth = 160;
+    private int readoutWidth = infoWidth;
+    private final Font infoFont = new Font("SansSerif", 0, 13);
     int dragGridX, dragGridY, dragScreenX, dragScreenY, initDragGridX, initDragGridY;
     long mouseDownTime;
     long zoomTime;
@@ -304,7 +299,7 @@ MouseOutHandler, MouseWheelHandler {
     MenuBar fileMenuBar;
     public MenuBar getFileMenuBar() { return fileMenuBar; }
     VerticalPanel verticalPanel;
-    CellPanel buttonPanel;
+    private boolean hideSidebar;
     private boolean mouseDragging;
     double scopeHeightFraction = 0.2;
 
@@ -320,9 +315,9 @@ MouseOutHandler, MouseWheelHandler {
     // canvas width/height in px (before device pixel ratio scaling)
     int canvasWidth, canvasHeight;
 
-            static final int MENUBARHEIGHT = 35;
+    static final int HEADER_HEIGHT = 48;
     static final int TOOLBARHEIGHT = 50;
-    static int VERTICALPANELWIDTH = 140; // default
+    static final int VERTICALPANELWIDTH = 204;
     static final int POSTGRABSQ = 25;
     static final int MINPOSTGRABSIZE = 256;
     final Timer timer = new Timer() {
@@ -348,22 +343,15 @@ MouseOutHandler, MouseWheelHandler {
             setCanvasSize();
     }
 
-    // 修改isMobile方法，改为直接检查窗口宽度
-    boolean isMobile() {
-        return Window.getClientWidth() <= 600;
-    }
-    
     public void setCanvasSize(){
-    	int width, height;
-    	width=(int)RootLayoutPanel.get().getOffsetWidth();
-    	height=(int)RootLayoutPanel.get().getOffsetHeight();
-    	height=height-(hideMenu?0:MENUBARHEIGHT);
-
-    	    //not needed on mobile since the width of the canvas' container div is set to 100% in ths CSS file
-    if (!isMobile())
-    	width=width-VERTICALPANELWIDTH;
-	if (toolbarCheckItem.getState())
-	    height -= TOOLBARHEIGHT;
+        boolean toolbarVisible = toolbarCheckItem.getState() || Window.getClientWidth() <= 600;
+        layoutPanel.setWidgetHidden(toolbar, !toolbarVisible);
+        int width = RootLayoutPanel.get().getOffsetWidth();
+        int height = RootLayoutPanel.get().getOffsetHeight() - HEADER_HEIGHT;
+        if (toolbarVisible)
+            height -= TOOLBARHEIGHT;
+        if (!hideSidebar && Window.getClientWidth() > 760)
+            width -= VERTICALPANELWIDTH;
 
     	width = Math.max(width, 0);   // avoid exception when setting negative width
     	height = Math.max(height, 0);
@@ -435,7 +423,7 @@ MouseOutHandler, MouseWheelHandler {
 	boolean euroRes = false;
 	boolean usRes = false;
 	boolean running = true;
-	boolean hideSidebar = false;
+
 	boolean noEditing = false;
 	boolean mouseWheelEdit = false;
 	MenuBar m;
@@ -473,7 +461,8 @@ MouseOutHandler, MouseWheelHandler {
 	    running = qp.getBooleanValue("running", true);
 	    hideSidebar = qp.getBooleanValue("hideSidebar", false);
 	    hideMenu = qp.getBooleanValue("hideMenu", false);
-	    printable = qp.getBooleanValue("whiteBackground", getOptionFromStorage("whiteBackground", true));
+	    boolean legacyWhite = getOptionFromStorage("whiteBackground", true);
+	    printable = qp.getBooleanValue("whiteBackground", !getOptionFromStorage("darkMode", !legacyWhite));
 	    convention = qp.getBooleanValue("conventionalCurrent",
 		    getOptionFromStorage("conventionalCurrent", true));
 	    noEditing = !qp.getBooleanValue("editable", true);
@@ -504,29 +493,16 @@ MouseOutHandler, MouseWheelHandler {
 
 	layoutPanel = new DockLayoutPanel(Unit.PX);
 
-	logoPanel = new FlowPanel();
-	logoPanel.setStyleName("logo-panel");
-	logoPanel.getElement().getStyle().setDisplay(com.google.gwt.dom.client.Style.Display.FLEX);
-		logoPanel.getElement().getStyle().setProperty("alignItems", "center");
-	logoPanel.getElement().getStyle().setHeight(100, Unit.PCT);
-	logoPanel.getElement().getStyle().setBackgroundColor(COLOR_BLUE);  //顶部logo和标题的父容器背景颜色
-
-	Image logo = new Image(GWT.getModuleBaseURL() + "img/subcircuits/cycore-logo.png");
-	logo.setStyleName("logo-image");
-	logo.getElement().getStyle().setHeight(32, Unit.PX);
-	logo.getElement().getStyle().setProperty("flexShrink", "0");
-
-	HTML title = new HTML("<span style=\"text-transform: uppercase;\">cycore-eda-</span>Cloud");
-	title.setStyleName("logo-title");
-	title.getElement().getStyle().setColor("white");
-	title.getElement().getStyle().setFontSize(20, Unit.PX);
-	title.getElement().getStyle().setMarginLeft(15, Unit.PX);
-	title.getElement().getStyle().setFontWeight(com.google.gwt.dom.client.Style.FontWeight.BOLD);
-	title.getElement().getStyle().setProperty("letterSpacing", "1px");
-
-	logoPanel.add(logo);
-	logoPanel.add(title);
-	layoutPanel.addNorth(logoPanel, 40);
+        FlowPanel header = new FlowPanel();
+        header.setStyleName("editor-header");
+        Image logo = new Image(GWT.getModuleBaseURL() + "img/subcircuits/cycore-logo.png");
+        logo.setStyleName("logo-image");
+        logo.setAltText("CYCORE");
+        header.add(logo);
+        Label title = new Label("CYCORE-EDA-Cloud");
+        title.setStyleName("logo-title");
+        header.add(title);
+        layoutPanel.addNorth(header, HEADER_HEIGHT);
 
 	fileMenuBar = new MenuBar(true);
 	if (isElectron())
@@ -571,32 +547,13 @@ MouseOutHandler, MouseWheelHandler {
 	fileMenuBar.addItem(aboutItem);
 	aboutItem.setScheduledCommand(new MyCommand("file","about"));
 
-	int width=(int)RootLayoutPanel.get().getOffsetWidth();
-	VERTICALPANELWIDTH = width/5;
-	if (VERTICALPANELWIDTH > 140)
-	    VERTICALPANELWIDTH = 140;
-	if (VERTICALPANELWIDTH < 140)
-	    VERTICALPANELWIDTH = 140;
-
 	menuBar = new MenuBar();
-	menuBar.getElement().getStyle().setBackgroundColor(COLOR_BLUE);
 	menuBar.addItem(Locale.LS("File"), fileMenuBar);
 	verticalPanel=new VerticalPanel();
-	verticalPanel.getElement().getStyle().setBackgroundColor(COLOR_WHITE);
 	verticalPanel.getElement().addClassName("verticalPanel");
 	verticalPanel.getElement().setId("painel");
 	// 设置垂直面板内容水平居中
 	verticalPanel.setHorizontalAlignment(VerticalPanel.ALIGN_CENTER);
-	// 移除菜单栏的折叠功能
-
-	// 使用垂直面板排列按钮
-	buttonPanel = new VerticalPanel();
-	// 设置按钮面板水平居中
-	((VerticalPanel)buttonPanel).setHorizontalAlignment(VerticalPanel.ALIGN_CENTER);
-	// 设置面板样式，使其在父容器中居中
-	buttonPanel.getElement().getStyle().setProperty("margin", "0 auto");
-	buttonPanel.getElement().getStyle().setProperty("display", "table");
-	buttonPanel.getElement().getStyle().setWidth(80, Unit.PCT);
 
 	editMenuBar = new MenuBar(true);
 	editMenuBar.addItem(undoItem = menuItemWithShortcut("ccw", "Undo", Locale.LS(ctrlMetaKey + "Z"), new MyCommand("edit","undo")));
@@ -665,7 +622,7 @@ MouseOutHandler, MouseWheelHandler {
 	}));
 	m.addItem(toolbarCheckItem = new CheckboxMenuItem(Locale.LS("Toolbar"),
 		new Command() { public void execute(){
-		    setToolbar();
+		    setCanvasSize();
 		}
 	}));
 	toolbarCheckItem.setState(!hideMenu && !noEditing && !hideSidebar && startCircuit == null && startCircuitText == null && startCircuitLink == null);
@@ -696,9 +653,8 @@ MouseOutHandler, MouseWheelHandler {
 		    int i;
 		    for (i=0;i<scopeCount;i++)
 			scopes[i].setRect(scopes[i].rect);
-		    setOptionInStorage("whiteBackground", printableCheckItem.getState());
+		    themeManager.saveTheme();
 		    updateCircuit(); // 这会更新所有UI元素的背景色
-		    updateMenuBarTheme(); // 更新菜单栏主题样式
 		}
 	}));
 	printableCheckItem.setState(printable);
@@ -740,17 +696,13 @@ MouseOutHandler, MouseWheelHandler {
 
 	toolbar = new Toolbar();
 	toolbar.setEuroResistors(euroSetting);
-	if (!hideMenu)
-	    layoutPanel.addNorth(menuBar, MENUBARHEIGHT);
+        if (!hideMenu)
+            header.add(menuBar);
 
-	DockLayoutPanel centerPanel = new DockLayoutPanel(Unit.PX);
-	if (hideSidebar)
-	    VERTICALPANELWIDTH = 0;
-	else {
-	    centerPanel.addEast(verticalPanel, VERTICALPANELWIDTH);
-	}
-	layoutPanel.addNorth(toolbar, TOOLBARHEIGHT);
-	layoutPanel.add(centerPanel);
+        FlowPanel centerPanel = new FlowPanel();
+        centerPanel.setStyleName("editor-workspace");
+        layoutPanel.addNorth(toolbar, TOOLBARHEIGHT);
+        layoutPanel.add(centerPanel);
 	menuBar.getElement().insertFirst(menuBar.getElement().getChild(1));
 	RootLayoutPanel.get().add(layoutPanel);
 
@@ -770,90 +722,42 @@ MouseOutHandler, MouseWheelHandler {
 	});
 
 	cvcontext=cv.getContext2d();
-	setToolbar(); // calls setCanvasSize() and applies background colors
-	centerPanel.add(cv);
-	verticalPanel.add(buttonPanel);
-	// 先添加运行/停止按钮，使用SVG图标
-	runStopButton = new Button("");
-	runStopButton.addStyleName("toolbar-icon-label");
-	// 完全去除按钮的所有边框和背景样式
-	runStopButton.getElement().getStyle().setBorderWidth(0, Unit.PX);
-	runStopButton.getElement().getStyle().setBorderStyle(Style.BorderStyle.NONE);
-	runStopButton.getElement().getStyle().setBackgroundColor("transparent");
-	runStopButton.getElement().getStyle().setBackgroundImage("none");
-	runStopButton.getElement().getStyle().setProperty("boxShadow", "none");
-	runStopButton.getElement().getStyle().setProperty("outline", "none");
-	runStopButton.getElement().getStyle().setPadding(0, Unit.PX);
-	runStopButton.getElement().getStyle().setMarginTop(10, Unit.PX);
-	runStopButton.getElement().getStyle().setCursor(Style.Cursor.POINTER);
-	// 设置按钮尺寸
-	runStopButton.setHeight("100px");
-	runStopButton.setWidth("100px");
-	// 初始设置按钮图标
-	updateRunStopButtonIcon();
-	// 悬停效果（浅色用淡黑，深色用淡白）
-	runStopButton.addMouseOverHandler(new com.google.gwt.event.dom.client.MouseOverHandler() {
-		@Override
-		public void onMouseOver(com.google.gwt.event.dom.client.MouseOverEvent event) {
-			String hoverBg = isWhiteBackground() ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.12)";
-			runStopButton.getElement().getStyle().setBackgroundColor(hoverBg);
-		}
-	});
-	runStopButton.addMouseOutHandler(new com.google.gwt.event.dom.client.MouseOutHandler() {
-		@Override
-		public void onMouseOut(com.google.gwt.event.dom.client.MouseOutEvent event) {
-			runStopButton.getElement().getStyle().setBackgroundColor("transparent");
-		}
-	});
-	runStopButton.addClickHandler(new ClickHandler() {
-	    public void onClick(ClickEvent event) {
-		setSimRunning(!simIsRunning());
-	    }
-	});
-	buttonPanel.add(runStopButton);
-	// 再添加重置按钮
-	buttonPanel.add(resetButton = new Button(Locale.LS("Reset")));
-	resetButton.addClickHandler(new ClickHandler() {
-	    public void onClick(ClickEvent event) {
-		resetAction();
-	    }
-	});
-	resetButton.getElement().getStyle().setBorderWidth(0, Unit.PX);
-	resetButton.getElement().getStyle().setProperty("background", "#FF6464");
-	resetButton.getElement().getStyle().setProperty("backgroundImage", "none");
-	resetButton.getElement().getStyle().setProperty("borderRadius", "50px");
-	resetButton.getElement().getStyle().setHeight(38, Unit.PX);
-	resetButton.getElement().getStyle().setWidth(90, Unit.PX);
-	resetButton.getElement().getStyle().setProperty("display", "flex");
-	resetButton.getElement().getStyle().setProperty("alignItems", "center");
-	resetButton.getElement().getStyle().setProperty("justifyContent", "center");
-	resetButton.getElement().getStyle().setTextAlign(Style.TextAlign.CENTER);
-	resetButton.getElement().getStyle().setMarginTop(6, Unit.PX);
-	resetButton.getElement().getStyle().setCursor(Style.Cursor.POINTER);
-	// 初始设置复位按钮图标
-	updateResetButtonIcon();
-	// Hover effect for reset button (slightly lighter red)
-	resetButton.addMouseOverHandler(new com.google.gwt.event.dom.client.MouseOverHandler() {
-		@Override
-		public void onMouseOver(com.google.gwt.event.dom.client.MouseOverEvent event) {
-			resetButton.getElement().getStyle().setProperty("background", "#FF7D7D");
-		}
-	});
-	resetButton.addMouseOutHandler(new com.google.gwt.event.dom.client.MouseOutHandler() {
-		@Override
-		public void onMouseOut(com.google.gwt.event.dom.client.MouseOutEvent event) {
-			resetButton.getElement().getStyle().setProperty("background", "#FF6464");
-		}
-	});
+        setCanvasSize();
+        cv.addStyleName("circuit-canvas");
+        centerPanel.add(cv);
+        if (!hideSidebar) {
+            FlowPanel sidebar = new FlowPanel();
+            sidebar.setStyleName("simulation-sidebar");
+            sidebar.setWidth(VERTICALPANELWIDTH + "px");
+            sidebar.add(verticalPanel);
+            centerPanel.add(sidebar);
+            Button toggle = new Button(Locale.LS("Controls"));
+            toggle.setStyleName("sidebar-toggle");
+            toggle.getElement().setAttribute("aria-expanded", "false");
+            toggle.addClickHandler(event -> {
+                boolean open = !sidebar.getElement().hasClassName("is-open");
+                sidebar.setStyleName("is-open", open);
+                toggle.getElement().setAttribute("aria-expanded", String.valueOf(open));
+            });
+            header.add(toggle);
+        }
 
-
-/*
-	dumpMatrixButton = new Button("Dump Matrix");
-	dumpMatrixButton.addClickHandler(new ClickHandler() {
-	    public void onClick(ClickEvent event) { dumpMatrix = true; }});
-	verticalPanel.add(dumpMatrixButton);// IES for debugging
-*/
-	
+        runStatus = new Label();
+        runStatus.setStyleName("run-status");
+        verticalPanel.add(runStatus);
+        FlowPanel controls = new FlowPanel();
+        controls.setStyleName("simulation-controls");
+        verticalPanel.add(controls);
+        runStopButton = new Button();
+        runStopButton.setStyleName("run-button");
+        updateRunStopButtonIcon();
+        runStopButton.addClickHandler(event -> setSimRunning(!simIsRunning()));
+        controls.add(runStopButton);
+        resetButton = new Button();
+        resetButton.setStyleName("reset-button");
+        resetButton.setHTML(IconResources.INSTANCE.reset().getText() + Locale.LS("Reset"));
+        resetButton.addClickHandler(event -> resetAction());
+        controls.add(resetButton);
 
 	if (LoadFile.isSupported())
 	    verticalPanel.add(loadFileInput = new LoadFile(this));
@@ -882,29 +786,16 @@ MouseOutHandler, MouseWheelHandler {
 	verticalPanel.add(powerBar);
 	setPowerBarEnable();
 
-	//	verticalPanel.add(new Label(""));
-	//        Font f = new Font("SansSerif", 0, 10);
-	l = new Label(Locale.LS("Current Circuit:"));
-	l.addStyleName("topSpace");
-	l.addStyleName("sliderLabel");
-	// 设置宽度为垂直面板宽度的90%
-	l.getElement().getStyle().setWidth(90, Unit.PCT);
-	l.getElement().getStyle().setProperty("margin", "20px auto 8px");
-	//        l.setFont(f);
-	titleLabel = new Label("Label");
-	titleLabel.getElement().getStyle().setTextAlign(Style.TextAlign.CENTER);
-	titleLabel.getElement().setId("titleLabel");
-	titleLabel.getElement().getStyle().setColor("#B74F4F"); // 设置颜色为#B74F4F
-	// 设置宽度为垂直面板宽度的90%
-	titleLabel.getElement().getStyle().setWidth(90, Unit.PCT);
-	titleLabel.getElement().getStyle().setProperty("margin", "10px auto");
-	//        titleLabel.setFont(f);
-	verticalPanel.add(l);
-	verticalPanel.add(titleLabel);
+        Label circuitCaption = new Label(Locale.LS("Current Circuit:"));
+        circuitCaption.setStyleName("circuit-caption");
+        verticalPanel.add(circuitCaption);
+        titleLabel = new Label();
+        titleLabel.getElement().setId("titleLabel");
+        verticalPanel.add(titleLabel);
 
 	verticalPanel.add(iFrame = new Frame("iframe.html"));
-	iFrame.setWidth(VERTICALPANELWIDTH+"px");
-	iFrame.setHeight("100 px");
+	iFrame.setWidth("100%");
+	iFrame.setHeight("0px");
 	iFrame.getElement().setAttribute("scrolling", "no");
 
 	setGrid();
@@ -1015,6 +906,7 @@ MouseOutHandler, MouseWheelHandler {
 	    }
 	});
 	setupJSInterface();
+	themeManager.applyTheme();
 	
 	setSimRunning(running);
     }
@@ -1475,27 +1367,11 @@ MouseOutHandler, MouseWheelHandler {
     }
     
     public void setiFrameHeight() {
-    	if (iFrame==null)
-    		return;
-    	int i;
-    	int cumheight=0;
-    	for (i=0; i < verticalPanel.getWidgetIndex(iFrame); i++) {
-    		if (verticalPanel.getWidget(i) !=loadFileInput) {
-    			cumheight=cumheight+verticalPanel.getWidget(i).getOffsetHeight();
-    			if (verticalPanel.getWidget(i).getStyleName().contains("topSpace"))
-    					cumheight+=12;
-    		}
-    	}
-    	int ih=RootLayoutPanel.get().getOffsetHeight()-(hideMenu?0:MENUBARHEIGHT)-cumheight;
-    	if (ih<0)
-    		ih=0;
-    	iFrame.setHeight(ih+"px");
+        if (iFrame == null || hideSidebar)
+            return;
+        int available = canvasHeight - (iFrame.getAbsoluteTop() - verticalPanel.getAbsoluteTop());
+        iFrame.setHeight(Math.max(0, available) + "px");
     }
-    
-
-
-    
-
 
     CheckboxMenuItem getClassCheckItem(String s, String t) {
 	if (classToLabelMap == null)
@@ -1598,36 +1474,18 @@ MouseOutHandler, MouseWheelHandler {
     static CirSim theSim;
 
     
-    // 更新运行/停止按钮图标
     private void updateRunStopButtonIcon() {
         if (runStopButton == null) return;
-        
-        runStopButton.getElement().setInnerHTML("");
-        String svgContent;
-        
-                 if (simRunning) {
-             // 使用暂停图标
-             svgContent = IconResources.makeSvg(IconResources.INSTANCE.pause().getText(), 100);
-         } else {
-             // 使用播放图标
-             svgContent = IconResources.makeSvg(IconResources.INSTANCE.play().getText(), 100);
-         }
-        
-        runStopButton.getElement().setInnerHTML(svgContent);
+        IconResources icons = IconResources.INSTANCE;
+        String icon = simRunning ? icons.pause().getText() : icons.play().getText();
+        String action = Locale.LS(simRunning ? "Pause" : "Run");
+        runStopButton.setHTML(icon);
+        runStopButton.setTitle(action);
+        runStopButton.getElement().setAttribute("aria-label", action);
+        runStatus.setText(Locale.LS(simRunning ? "Running" : "Paused"));
+        runStatus.setStyleName("running", simRunning);
     }
-    
-    // 更新复位按钮图标
-    private void updateResetButtonIcon() {
-        if (resetButton == null) return;
-        
-        resetButton.getElement().setInnerHTML("");
-        String svgContent = IconResources.makeSvg(IconResources.INSTANCE.reset().getText(), 20);
-        // 在SVG图标后添加"复位"文字
-        String htmlContent = svgContent.replace("#FF6464", "white") + 
-                             "<span style='color:white; font-size:18px; margin-left:5px;'>复位</span>";
-        resetButton.getElement().setInnerHTML(htmlContent);
-    }
-    
+
     public void setSimRunning(boolean s) {
     	if (s) {
     	    	if (stopMessage != null)
@@ -1703,41 +1561,12 @@ MouseOutHandler, MouseWheelHandler {
             // 白色背景模式
             CircuitElm.whiteColor = Color.black;
             CircuitElm.lightGrayColor = Color.black;
-            g.setColor(Color.white);
-            cv.getElement().getStyle().setBackgroundColor(COLOR_WHITE);
-            verticalPanel.getElement().getStyle().setBackgroundColor(COLOR_WHITE);
-            verticalPanel.getElement().removeClassName("dark-background");
-            menuBar.getElement().removeClassName("dark-background");
-            
-            // 更新菜单栏和工具栏颜色
-            menuBar.getElement().getStyle().setBackgroundColor(COLOR_BLUE);
-            if (toolbar != null)
-                toolbar.getElement().getStyle().setBackgroundColor(COLOR_BLUE);
-            if (logoPanel != null)
-                logoPanel.getElement().getStyle().setBackgroundColor(COLOR_BLUE);
         } else {
-            // 黑色背景模式
             CircuitElm.whiteColor = Color.white;
             CircuitElm.lightGrayColor = Color.lightGray;
-            g.setColor(Color.black);
-            cv.getElement().getStyle().setBackgroundColor(COLOR_BLACK);
-            verticalPanel.getElement().getStyle().setBackgroundColor(COLOR_BLACK);
-            verticalPanel.getElement().addClassName("dark-background");
-            menuBar.getElement().addClassName("dark-background");
-            
-            // 更新菜单栏和工具栏颜色
-            menuBar.getElement().getStyle().setBackgroundColor(COLOR_DARK_BG);
-            if (toolbar != null)
-                toolbar.getElement().getStyle().setBackgroundColor(COLOR_DARK_BG);
-            if (logoPanel != null)
-                logoPanel.getElement().getStyle().setBackgroundColor(COLOR_DARK_BG);
         }
-        
-        // 更新菜单栏主题样式
-        updateMenuBarTheme();
-
-        // Clear the frame
-        g.fillRect(0, 0, canvasWidth, canvasHeight);
+        updateGridBackground();
+        cvcontext.clearRect(0, 0, canvasWidth, canvasHeight);
 
         // Run circuit
         if (simRunning) {
@@ -1918,19 +1747,12 @@ MouseOutHandler, MouseWheelHandler {
     }
 
     void drawBottomArea(Graphics g) {
-	int leftX = 0;
-	int h = 0;
-	if (stopMessage == null && scopeCount == 0) {
-	    leftX = max(canvasWidth-infoWidth, 0);
-	    int h0 = (int) (canvasHeight * scopeHeightFraction);
-	    h = (mouseElm == null) ? 80 : h0;
-	    if (hideInfoBox)
-		h = 0;
-	}
-	if (stopMessage != null && circuitArea.height > canvasHeight-30)
-	    h = 30;
-	g.setColor(printableCheckItem.getState() ? "#eee" : "#111");
-	g.fillRect(leftX, circuitArea.height-h, circuitArea.width, canvasHeight-circuitArea.height+h);
+        String background = printableCheckItem.getState() ? "#f4f5f7" : "#202124";
+        if (scopeCount > 0 || stopMessage != null) {
+            int top = stopMessage == null ? circuitArea.height : Math.min(circuitArea.height, canvasHeight - 30);
+            g.setColor(background);
+            g.fillRect(0, top, circuitArea.width, canvasHeight - top);
+        }
 	g.setFont(CircuitElm.unitsFont);
 	int ct = scopeCount;
 	if (stopMessage != null)
@@ -1950,9 +1772,9 @@ MouseOutHandler, MouseWheelHandler {
 		g.drawLine(0, circuitArea.height-2, circuitArea.width, circuitArea.height-2);
 		g.setLineWidth(1.0);
 	}
-	g.setColor(CircuitElm.whiteColor);
-
+	g.setFont(infoFont);
 	if (stopMessage != null) {
+	    g.setColor(CircuitElm.whiteColor);
 	    g.drawString(stopMessage, 10, canvasHeight-10);
 	} else if (!hideInfoBox) {
 	    // in JS it doesn't matter how big this is, there's no out-of-bounds exception
@@ -1989,12 +1811,6 @@ MouseOutHandler, MouseWheelHandler {
 		else
 		    info[i] = s;
 	    }
-	    int x = leftX + 5;
-	    if (ct != 0)
-		x = scopes[ct-1].rightEdge() + 20;
-//	    x = max(x, canvasWidth*2/3);
-	  //  x=cv.getCoordinateSpaceWidth()*2/3;
-	    
 	    // count lines of data
 	    for (i = 0; info[i] != null; i++)
 		;
@@ -2005,12 +1821,35 @@ MouseOutHandler, MouseWheelHandler {
 	    if (savedFlag)
 		info[i++] = "(saved)";
 
-	    int ybase = circuitArea.height-h;
-	    for (i = 0; info[i] != null; i++)
-		g.drawString(info[i], x, ybase+15*(i+1));
+            drawCircuitInfo(g, info, i, background);
 	}
     }
     
+    private void drawCircuitInfo(Graphics g, String[] lines, int count, String background) {
+        int padding = 10;
+        int lineHeight = 18;
+        int top = canvasHeight - count * lineHeight - 12;
+        int left;
+        if (scopeCount == 0) {
+            // Keep the left edge steady as live values change on the same component.
+            for (int i = 0; i < count; i++) {
+                int required = (int) Math.ceil(g.measureWidth(lines[i])) + 2 * padding;
+                if (required > readoutWidth)
+                    readoutWidth = required + 8;
+            }
+            left = Math.max(0, canvasWidth - readoutWidth);
+        } else {
+            left = scopes[scopeCount - 1].rightEdge() + padding;
+            top = Math.min(top, circuitArea.height);
+        }
+        g.setColor(background);
+        g.fillRect(left, top, canvasWidth - left, canvasHeight - top);
+        int x = left + padding;
+        g.setColor(CircuitElm.whiteColor);
+        for (int i = 0; i < count; i++)
+            g.drawString(lines[i], x, top + lineHeight * (i + 1));
+    }
+
     Color getBackgroundColor() {
 	if (printableCheckItem.getState())
 	    return Color.white;
@@ -4140,7 +3979,11 @@ MouseOutHandler, MouseWheelHandler {
 	titleLabel.setText(null);
     }
 
-    void setCircuitTitle(String s) {
+    public String getCircuitTitle() {
+        return titleLabel.getText();
+    }
+
+    public void setCircuitTitle(String s) {
 	if (s != null)
 	    titleLabel.setText(s);
     }
@@ -4362,8 +4205,10 @@ MouseOutHandler, MouseWheelHandler {
 	
 	if ((importFlags & RC_RETAIN) != 0) {
             // need to set small grid if pasted circuit uses it
-	    if ((flags & 2) != 0)
+	    if ((flags & 2) != 0) {
 		smallGridCheckItem.setState(true);
+		setGrid();
+	    }
 	    return;
 	}
 	
@@ -4704,6 +4549,7 @@ MouseOutHandler, MouseWheelHandler {
     		if (ce!=null)
     			ce.setMouseElm(true);
     		mouseElm=ce;
+            readoutWidth = infoWidth;
     		int i;
     		for (i = 0; i < adjustables.size(); i++)
     		    adjustables.get(i).setMouseElm(ce);
@@ -5202,10 +5048,13 @@ MouseOutHandler, MouseWheelHandler {
     		}
     		dragElm = null;
     	}
-    	if (circuitChanged) {
-    	    needAnalyze();
-    	    pushUndo();
-    	}
+        if (circuitChanged) {
+            needAnalyze();
+            // Placement already saved the previous circuit in onMouseDown.
+            // Momentary switches return before that snapshot is taken.
+            if (didSwitch)
+                pushUndo();
+        }
     	if (dragElm != null)
     		dragElm.delete();
     	dragElm = null;
@@ -5288,38 +5137,33 @@ MouseOutHandler, MouseWheelHandler {
     }
     
     void setGrid() {
-	gridSize = (smallGridCheckItem.getState()) ? 8 : 16;
+	boolean smallGrid = smallGridCheckItem.getState();
+	cv.setStyleName("small-grid", smallGrid);
+	gridSize = smallGrid ? 8 : 16;
 	gridMask = ~(gridSize-1);
 	gridRound = gridSize/2-1;
     }
 
-    void setToolbar() {
-	// 在窄屏情况下，始终显示toolbar
-	boolean isNarrowScreen = Window.getClientWidth() <= 600;
-	boolean shouldShowToolbar = isNarrowScreen || toolbarCheckItem.getState();
-	layoutPanel.setWidgetHidden(toolbar, !shouldShowToolbar);
-	
-	// 根据当前背景模式设置颜色
-	if (shouldShowToolbar && toolbar != null) {
-	    String bgColor = printableCheckItem.getState() ? COLOR_BLUE : COLOR_DARK_BG;
-	    toolbar.getElement().getStyle().setBackgroundColor(bgColor);
-	    menuBar.getElement().getStyle().setBackgroundColor(bgColor);
-	    
-	    // 根据背景颜色设置CSS类
-	    if (printableCheckItem.getState()) {
-	        menuBar.getElement().removeClassName("dark-background");
-	    } else {
-	        menuBar.getElement().addClassName("dark-background");
-	    }
-	    
-	    if (logoPanel != null)
-	        logoPanel.getElement().getStyle().setBackgroundColor(bgColor);
-	}
-	
-	setCanvasSize();
+    // Keep the background aligned with snap points without redrawing dots every frame.
+    private double gridSpacing, gridX, gridY;
+
+    private void updateGridBackground() {
+        if (!smallGridCheckItem.getState()) return;
+        double spacing = gridSize * transform[0];
+        if (spacing <= 0) return;
+        while (spacing < 8) spacing *= 2;
+        double x = transform[4] - spacing / 2;
+        double y = transform[5] - spacing / 2;
+        if (spacing == gridSpacing && x == gridX && y == gridY) return;
+        gridSpacing = spacing;
+        gridX = x;
+        gridY = y;
+        Style style = cv.getElement().getStyle();
+        style.setProperty("backgroundSize", spacing + "px " + spacing + "px");
+        style.setProperty("backgroundPosition", x + "px " + y + "px");
     }
 
-    		void pushUndo() {
+	void pushUndo() {
 		undoManager.pushUndo();
 	}
 
@@ -5855,7 +5699,6 @@ MouseOutHandler, MouseWheelHandler {
     }
     
     void updateToolbar() {
-	toolbar.setModeLabel(classToLabelMap.get(mouseModeStr));
 	toolbar.highlightButton(mouseModeStr);
     }
 
@@ -6817,13 +6660,6 @@ MouseOutHandler, MouseWheelHandler {
 
 	boolean toggleWhiteBackground() {
 		return themeManager.toggleWhiteBackground();
-	}
-	
-	// 不需要重写updateCircuit方法
-
-	// 更新菜单栏主题样式
-	void updateMenuBarTheme() {
-		themeManager.updateMenuBarTheme();
 	}
 
 	// Public wrappers for module access

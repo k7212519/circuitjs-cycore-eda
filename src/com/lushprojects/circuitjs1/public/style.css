@@ -1,224 +1,255 @@
 @charset "UTF-8";
 
-.gwt-MenuBar-horizontal {
-    background-color: #1075de;
-    color: white !important;
-    background-image: none !important;
-    border: none !important;
-    font-size: 14px !important; /* Apply font size to the parent container */
-}
-
-
-.gwt-MenuBar-horizontal .gwt-MenuItem {
-    color: white !important;
-    padding: 0 15px; /* 设置水平内边距 */
-    vertical-align: middle; /* 垂直居中单元格内容 */
-}
-
-.toolbarButton {
-    margin: 0px 10px;
-}
-
-.toolbar-icon svg {
-    width: 24px;
-    height: 24px;
-    vertical-align: middle;
-}
-
-.gwt-MenuBar-horizontal .gwt-MenuItem-selected {
-    background-color: #0000003b;
-}
-
-.dark-background .gwt-MenuBar-horizontal .gwt-MenuItem-selected {
-    background-color: #1c74c2;
-}
-
-.gwt-MenuBar-horizontal table {
-    height: 100%; /* 让表格高度填满父容器 */
-}
-
-/* 滑块标题样式 */
-.sliderLabel {
-    font-size: 14px;
-    color: #FF6E6E;
-}
-
-/* 顶部间距样式，用于添加元素上方的边距 */
-.topSpace {
-    margin-top: 18px;
-}
-
-/* 黑色背景模式下的样式调整 */
-.dark-background .gwt-Label {
-    color: white;
-}
-
-.dark-background .sliderLabel {
-    color: #FF6E6E;
-}
-
-/* 确保电路标题在黑色背景下也能正确显示 */
-.dark-background #titleLabel {
-    color: #FF6E6E;
-}
-
-/* 黑色背景模式下的统一颜色管理 */
-.dark-background .gwt-MenuBar-horizontal {
-    background-color: #303030;
-    /* 提高CSS优先级 */
-    color: white !important;
-    background-image: none !important;
-    border: none !important;
-}
-
-.dark-background .toolbar-panel {
-    background-color: #303030 !important;
-}
-
-.dark-background .logo-panel {
-    background-color: #303030 !important;
-}
-
-/* 黑色背景模式下弹出菜单的样式 */
-.dark-background .menuPopupTopLeft, 
-.dark-background .menuPopupTopCenter, 
-.dark-background .menuPopupTopRight,
-.dark-background .menuPopupMiddleCenter,
-.dark-background .menuPopupBottomLeft, 
-.dark-background .menuPopupBottomCenter, 
-.dark-background .menuPopupBottomRight {
-    background: #303030 !important;
-}
-
-.dark-background .gwt-MenuBar-vertical {
-    background-color: #303030 !important;
-    border: 1px solid #505050 !important;
-}
-
-.dark-background .gwt-MenuBar-vertical .gwt-MenuItem {
-    color: white !important;
-}
-
-.dark-background .gwt-MenuBar-vertical .gwt-MenuItem-selected {
-    background-color: #505050 !important;
-}
-
-/* General styles */
 html, body {
     height: 100%;
     margin: 0;
     padding: 0;
-    border: 0;
-    min-width: 600px;
     overflow: hidden;
 }
 
-.logo-panel {
-    width: 100%;
-    height: 100%;
-    padding: 0 10px;
+body {
+    --ui-font: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    --text: #1d1d1f;
+    --secondary: #606773;
+    --accent: #0068d9;
+    --primary: #0071e3;
+    --selected: #e3efff;
+    --hover: rgba(60,60,67,.07);
+    --line: rgba(60,60,67,.13);
+    --surface: #fff;
+    --chrome: #f7f8fa;
+    --popover: rgba(255,255,255,.94);
+    --shadow: 0 10px 32px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06);
+    --sheet: #fff;
+    --dot: #dfe4eb;
+    accent-color: var(--accent);
+}
+
+/* Override GWT Clean's Arial defaults on nested table cells and form fields. */
+body, body table td, body button, body select, body input, body textarea,
+body .gwt-DialogBox .Caption, body .gwt-MenuBar .gwt-MenuItem {
+    font-family: var(--ui-font);
+}
+
+.editor-header, .toolbar-panel, .simulation-sidebar, .gate-popup, .header-nav {
     box-sizing: border-box;
-    background-color: lightblue;
+    color: var(--text);
+    font: 14px/1.4 var(--ui-font);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.editor-header, .toolbar-panel {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    padding: 0 18px;
 }
 
 .logo-image {
-    height: 100%;
-    margin-right: 10px;
+    height: 21px;
+    filter: brightness(0) saturate(100%) invert(32%) sepia(91%) saturate(2961%) hue-rotate(197deg);
 }
+.dark-mode .logo-image { filter: none; }
 
 .logo-title {
-    font-size: 20px;
-    font-weight: bold;
-    color: #333;
+    margin: 0 22px 0 9px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.35px;
+    white-space: nowrap;
+}
+
+.editor-header .gwt-MenuBar-horizontal {
+    border: 0;
+    background: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+}
+
+.editor-header .gwt-MenuBar-horizontal .gwt-MenuItem {
+    padding: 5px 12px;
+    color: var(--text);
+    font: 500 14px/1.35 var(--ui-font);
+    border-radius: 7px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.editor-header .gwt-MenuItem-selected, .editor-header .gwt-MenuItem:hover {
+    background: var(--hover);
 }
 
 .toolbar-panel {
-    background-color: #1075de; /* Set toolbar background to blue */
-    width: 100%;
+    border-bottom: 1px solid var(--line);
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 0 14px;
 }
 
-.toolbar-icon-label {
-    height: 44px;
-    width: 44px;
+.tool-button, .gate-option, .simulation-controls button, .sidebar-toggle {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
+    background: transparent;
+    color: inherit;
+    font: 500 13px/1.3 var(--ui-font);
+    border: none;
+    border-radius: 9px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s, color .15s;
+}
+
+.tool-button, .gate-option {
+    flex: none;
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
     padding: 2px;
-    box-sizing: border-box;
+}
+.tool-button svg, .gate-option svg { width: 40px; height: 40px; }
+/* The original SVGs use white ink. Keep the paths and follow the button theme. */
+:is(.tool-button, .gate-option) [fill="white"]:not(mask) { fill: currentColor; }
+:is(.tool-button, .gate-option) [stroke="white"] { stroke: currentColor; }
+.group-start { margin-left: 20px; }
+.group-start::before {
+    content: "";
+    position: absolute;
+    left: -13px;
+    height: 30px;
+    border-left: 1px solid var(--line);
+}
+.tool-button:hover, .gate-option:hover { background: var(--hover); }
+.tool-button[aria-pressed="true"], .gate-trigger[aria-expanded="true"], .sidebar-toggle {
+    background: var(--selected);
+    color: var(--accent);
+}
+.delete-tool { color: #e33936; margin-left: auto; }
+
+.gate-popup, .dropdown-content {
+    z-index: 1001;
+    background: var(--popover);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+    border-radius: 13px;
+    border: 1px solid var(--line);
+    padding: 5px;
+    box-shadow: var(--shadow);
+}
+.tool-button:focus-visible, .gate-option:focus-visible, .simulation-controls button:focus-visible,
+.sidebar-toggle:focus-visible, .header-nav :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.circuit-canvas {
+    display: block;
+    background-color: var(--sheet);
+}
+.circuit-canvas.small-grid {
+    background-image: radial-gradient(circle, var(--dot) .85px, transparent 1.15px);
+}
+
+.simulation-sidebar {
+    position: absolute;
+    inset: 0 0 0 auto;
+    overflow: auto;
+    background: var(--chrome);
+    border-left: 1px solid var(--line);
+}
+.verticalPanel { width: 100%; color: inherit; }
+.verticalPanel .gwt-Frame { display: block; }
+.run-status, .simulation-controls, .verticalPanel .sliderLabel, .circuit-caption, #titleLabel {
+    margin-inline: 18px;
+    text-align: left;
+}
+.run-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 9px;
+    margin-top: 21px;
+    font-size: 15px;
+    font-weight: 600;
+}
+.run-status::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: #ff9f0a;
+    box-shadow: 0 0 0 4px rgba(255,159,10,.12);
     border-radius: 50%;
 }
-
-.toolbar-icon-label svg {
-    width: 100%;
-    height: 100%;
+.run-status.running::before {
+    background: #28b657;
+    box-shadow: 0 0 0 4px rgba(40,182,87,.12);
 }
-
-/* 不影响内联设定尺寸的三角图标 */
-.toolbar-icon-label svg[style*="width:"] {
-    width: auto !important;
-    height: auto !important;
-}
-
-.palette-container {
+.simulation-controls {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
 }
-
-.toolbar-dropdown-item {
-    border-radius: 10px;
-    box-sizing: border-box;
-    overflow: hidden;
+.simulation-controls .run-button {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    padding: 0;
 }
-
-.toolbar-dropdown-item svg {
-    display: block;
-    flex: 0 0 auto;
+.run-button svg { width: 100%; height: 100%; }
+.simulation-controls .run-button:hover { background: var(--hover); }
+.simulation-controls .reset-button {
+    width: 90px;
+    height: 34px;
+    font-weight: 550;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
 }
-
-/* 无需隐藏任何元素 */
-
-@media only screen and (max-width: 600px) {
-    /* 窄屏情况下菜单样式调整 */
-    .gwt-MenuBar-horizontal {
-        font-size: 12px !important;
-    }
-    
-    .gwt-MenuBar-horizontal .gwt-MenuItem {
-        padding: 0 8px;
-    }
-    
-    /* 窄屏情况下弹出菜单样式 */
-    .gwt-MenuBarPopup {
-        z-index: 2;
-        width: auto;
-    }
-    
-    .gwt-MenuBarPopup>div {
-        overflow: auto;
-        max-height: 300px;
-    }
-    
-    .menuPopupTopLeft, .menuPopupTopCenter, .menuPopupTopRight,
-    .menuPopupMiddleCenter,
-    .menuPopupBottomLeft, .menuPopupBottomCenter, .menuPopupBottomRight {
-        background: #e6f2ff !important;
-    }
+.reset-button svg { width: 17px; height: 17px; }
+.simulation-controls .reset-button:hover { filter: brightness(.95); }
+.simulation-controls button:active, .tool-button:active { opacity: .75; }
+.verticalPanel .sliderLabel, .circuit-caption {
+    font-size: 13px;
+    font-weight: 500;
+    margin-top: 19px;
+    margin-bottom: 5px;
 }
-
-/* 移除中间行左右两侧的占位单元格 */
-.menuPopupMiddleLeft,
-.menuPopupMiddleRight,
-.menuPopupMiddleLeftInner,
-.menuPopupMiddleRightInner {
-    display: none !important;
-    width: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    border: 0 !important;
+.simulation-slider { display: block; cursor: pointer; touch-action: none; }
+.circuit-caption {
+    color: var(--secondary);
+    padding-top: 19px;
+    border-top: 1px solid var(--line);
 }
-
-/* 深色模式下页面背景改为黑色，避免底部白条 */
-body.dark-mode {
-    background-color: #000000 !important;
+#titleLabel {
+    text-wrap: balance;
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 500;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+.sidebar-toggle { display: none; }
+@media (max-width: 1040px) {
+    .editor-header { padding: 0 12px; }
+    .editor-header .gwt-MenuBar-horizontal .gwt-MenuItem { padding: 5px 8px; }
+    .logo-title { margin-right: 12px; font-size: 14px; }
+}
+@media (max-width: 760px) {
+    .logo-title { display: none; }
+    .logo-image { height: 19px; margin-right: 6px; }
+    .editor-header { padding: 0 168px 0 8px; }
+    .simulation-sidebar { display: none; }
+    .simulation-sidebar.is-open { display: block; box-shadow: var(--shadow); }
+    .sidebar-toggle { display: flex; flex: none; padding: 7px; margin-left: 5px; }
+    .toolbar-panel { padding: 0 6px; gap: 2px; }
 }

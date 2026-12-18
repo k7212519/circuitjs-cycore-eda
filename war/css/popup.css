@@ -43,13 +43,13 @@
 
 /* 弹窗头部 */
 .popup-header {
-    background-color: #5e35b1; 
+    background-color: var(--primary);
     color: white; 
     padding: 18px 20px; /* 增加内边距 */
     display: flex; 
     justify-content: space-between; 
     align-items: center;
-    box-shadow: 0 2px 10px rgba(94, 53, 177, 0.2); /* 添加微妙阴影 */
+    box-shadow: 0 2px 10px rgba(0, 113, 227, 0.2); /* 添加微妙阴影 */
 }
 
 .popup-title {
@@ -100,7 +100,7 @@
 }
 
 .popup-btn-primary {
-    background-color: #5e35b1;
+    background-color: var(--primary);
     color: white;
     border: none;
 }
@@ -180,9 +180,9 @@
 /* 聚焦输入框样式 */
 #corner-project-popup input:focus,
 #corner-project-popup textarea:focus {
-    border-color: #5e35b1;
+    border-color: var(--primary);
     outline: none;
-    box-shadow: 0 0 0 3px rgba(94, 53, 177, 0.15);
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
 }
 
 /* 输入框可选择文本 */
@@ -215,7 +215,7 @@
 }
 
 .project-item.selected {
-    background-color: #f0e6ff;
+    background-color: var(--selected);
 }
 
 /* 标签页样式 */
@@ -236,12 +236,12 @@
 }
 
 .tab.active {
-    color: #5e35b1;
-    border-bottom: 2px solid #5e35b1;
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary);
 }
 
 .tab.inactive:hover {
-    color: #5e35b1;
+    color: var(--primary);
 }
 
 /* 改进滚动条样式 */
@@ -315,7 +315,7 @@ body.dark-mode .project-item:hover {
 }
 
 body.dark-mode .project-item.selected {
-    background-color: #3c2e63; /* 暗紫色 */
+    background-color: var(--selected); /* 暗紫色 */
 }
 
 body.dark-mode .tabs {
@@ -388,4 +388,4 @@ body.dark-mode #popup-overlay {
 body.dark-mode #save-popup-iframe {
     background-color: #2d2d2d; /* 调亮 */
     box-shadow: none;
-} 
+}

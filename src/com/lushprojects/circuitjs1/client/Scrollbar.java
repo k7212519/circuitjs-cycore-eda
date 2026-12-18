@@ -56,10 +56,9 @@ public class Scrollbar extends  Composite implements
 	MouseWheelHandler, TouchStartHandler, TouchCancelHandler, TouchEndHandler, TouchMoveHandler {
 	
 	static int HORIZONTAL =1;
-	static int HMARGIN=2; // 保持小边距
-	static int SCROLLHEIGHT=20; // 大幅增加滑条容器高度
-	static int BARWIDTH=3;
-	static int BARMARGIN=3;
+    private static final int HMARGIN = 10;
+    private static final int SCROLLHEIGHT = 26;
+    private static final int WIDTH = CirSim.VERTICALPANELWIDTH - 24;
 
 	Canvas can;
 	VerticalPanel pan;
@@ -78,16 +77,17 @@ public class Scrollbar extends  Composite implements
 		val=value;
 		 pan = new VerticalPanel();
 		can = Canvas.createIfSupported();
-		// 设置Canvas宽度为容器宽度的90%
-		int canvasWidth = (int)(CirSim.VERTICALPANELWIDTH * 0.9);
-		can.setWidth(canvasWidth + " px");
-		can.setHeight("50 px"); // 增加显示高度
-		can.setCoordinateSpaceWidth(canvasWidth);
-		can.setCoordinateSpaceHeight(SCROLLHEIGHT);
+        can.setStyleName("simulation-slider");
+        can.setWidth(WIDTH + "px");
+        can.setHeight(SCROLLHEIGHT + "px");
+        // Draw at double resolution, keeping pointer positions in CSS pixels.
+        can.setCoordinateSpaceWidth(WIDTH * 2);
+        can.setCoordinateSpaceHeight(SCROLLHEIGHT * 2);
 		// 设置滑块容器水平居中
 		pan.setHorizontalAlignment(VerticalPanel.ALIGN_CENTER);
 		pan.add(can);
 		g=can.getContext2d();
+		g.scale(2, 2);
 		can.addClickHandler( this);
 		can.addMouseDownHandler(this);
 		can.addMouseUpHandler(this);
@@ -118,159 +118,45 @@ public class Scrollbar extends  Composite implements
 		this.command=cmd;
 	}
 	
-	void draw() {
-		// 获取Canvas的实际宽度
-		int canvasWidth = can.getCoordinateSpaceWidth();
-		
-		// 清空画布背景，使用透明色
-		g.clearRect(0, 0, canvasWidth, SCROLLHEIGHT);
-		
-		// 定义滑块条的参数
-		int yCenter = SCROLLHEIGHT / 2;
-		int barHeight = 8; // 增加滑块条高度
-		int radius = barHeight / 2; // 圆角半径
-		
-		// 计算滑块位置
-		double p = HMARGIN + ((canvasWidth-2*HMARGIN)*((double)(val-min)))/(max-min);
-		
-		// 绘制灰色背景滑块条（带圆角）
-		if (enabled)
-			g.setFillStyle("grey");
-		else
-			g.setFillStyle("lightgrey");
-			
-		// 绘制主体矩形部分
-		g.fillRect(HMARGIN + radius, yCenter - radius, canvasWidth - 2*HMARGIN - 2*radius, barHeight);
-		
-		// 绘制左圆角
-		g.beginPath();
-		g.arc(HMARGIN + radius, yCenter, radius, 0, 2 * Math.PI, false);
-		g.fill();
-		
-		// 绘制右圆角
-		g.beginPath();
-		g.arc(canvasWidth - HMARGIN - radius, yCenter, radius, 0, 2 * Math.PI, false);
-		g.fill();
-		
-		// 绘制彩色已滑动部分（带圆角）
-		if (enabled && p > HMARGIN) {
-			if (attachedElm != null && attachedElm.needsHighlight())
-				g.setFillStyle(CircuitElm.selectColor.getHexValue());
-			else
-				g.setFillStyle("#FF6E6E");
-			
-			// 只绘制到滑块位置
-			double fillWidth = p - HMARGIN;
-			
-			// 如果宽度大于直径，绘制矩形部分
-			if (fillWidth > 2 * radius) {
-				g.fillRect(HMARGIN + radius, yCenter - radius, fillWidth - 2*radius, barHeight);
-				
-				// 绘制左圆角
-				g.beginPath();
-				g.arc(HMARGIN + radius, yCenter, radius, 0, 2 * Math.PI, false);
-				g.fill();
-				
-				// 如果滑块未到最右端，则绘制右边的半圆
-				if (p < canvasWidth - HMARGIN) {
-					g.beginPath();
-					g.arc(p, yCenter, radius, 0, 2 * Math.PI, false);
-					g.fill();
-				}
-			} else {
-				// 宽度很小时只绘制部分圆形
-				g.beginPath();
-				g.arc(HMARGIN + radius, yCenter, radius, 0, 2 * Math.PI, false);
-				g.fill();
-			}
-		}
-		
-		// 绘制滑块指示器 - 圆角滑块，尺寸更大
-		g.setFillStyle("#105DAD");
-		// 移除所有描边，避免产生阴影效果
-		
-		int indicatorWidth = 10; // 进一步增大宽度，与新的高度保持比例
-		int indicatorHeight = SCROLLHEIGHT; // 最大化高度，占据整个滑块区域
-		int cornerRadius = Math.min(indicatorWidth / 2, indicatorHeight / 2); // 圆角半径取宽高一半的较小值
-		
-		// 调整滑块位置，确保在两端时不会超出边界
-		int x;
-		if (val == min) {
-			// 在最小值位置，滑块左侧与滑条左侧对齐
-			x = HMARGIN;
-		} else if (val == max) {
-			// 在最大值位置，滑块右侧与滑条右侧对齐
-			x = canvasWidth - HMARGIN - indicatorWidth;
-		} else {
-			// 正常位置，根据比例计算
-			x = (int)(p - indicatorWidth/2);
-			
-			// 确保滑块不会超出左右边界
-			if (x < HMARGIN) {
-				x = HMARGIN;
-			} else if (x + indicatorWidth > canvasWidth - HMARGIN) {
-				x = canvasWidth - HMARGIN - indicatorWidth;
-			}
-		}
-		
-		int y = 0; // 从顶部开始，占满整个高度
-		
-		// 绘制放大后的圆角滑块
-		// 由于滑块现在占满整个高度，我们需要采用不同的绘制方法
-		
-		// 使用路径绘制整个圆角矩形
-		g.beginPath();
-		// 开始绘制左上角圆弧
-		g.arc(x + cornerRadius, y + cornerRadius, cornerRadius, Math.PI, 1.5 * Math.PI, false);
-		// 绘制顶部线
-		g.lineTo(x + indicatorWidth - cornerRadius, y);
-		// 绘制右上角圆弧
-		g.arc(x + indicatorWidth - cornerRadius, y + cornerRadius, cornerRadius, 1.5 * Math.PI, 0, false);
-		// 绘制右侧线
-		g.lineTo(x + indicatorWidth, y + indicatorHeight - cornerRadius);
-		// 绘制右下角圆弧
-		g.arc(x + indicatorWidth - cornerRadius, y + indicatorHeight - cornerRadius, cornerRadius, 0, 0.5 * Math.PI, false);
-		// 绘制底部线
-		g.lineTo(x + cornerRadius, y + indicatorHeight);
-		// 绘制左下角圆弧
-		g.arc(x + cornerRadius, y + indicatorHeight - cornerRadius, cornerRadius, 0.5 * Math.PI, Math.PI, false);
-		// 闭合路径
-		g.closePath();
-		// 填充整个路径
-		g.fill();
-		// 不添加任何描边，确保没有阴影效果
-	}
-	
-	int calcValueFromPos(int x){
-		int v;
-		// 获取Canvas的实际宽度
-		int canvasWidth = can.getCoordinateSpaceWidth();
-		
-		// 计算滑块指示器宽度
-		int indicatorWidth = 10;
-		
-		// 为滑块指示器的宽度保留空间，调整滑块条的有效宽度
-		int effectiveWidth = canvasWidth - 2*HMARGIN;
-		
-		// 限制点击位置在有效范围内
-		if (x < HMARGIN) {
-			x = HMARGIN;
-		} else if (x > canvasWidth - HMARGIN) {
-			x = canvasWidth - HMARGIN;
-		}
-		
-		// 根据点击位置计算值
-		v = min + (max-min) * (x-HMARGIN) / effectiveWidth;
-		
-		// 确保值在范围内
-		if (v < min)
-			v = min;
-		if (v > max)
-			v = max;
-			
-		return v;
-	}
-	
+    void draw() {
+        int y = SCROLLHEIGHT / 2;
+        double fraction = max == min ? 0 : (double) (val - min) / (max - min);
+        double x = HMARGIN + (WIDTH - 2 * HMARGIN) * fraction;
+        g.clearRect(0, 0, WIDTH, SCROLLHEIGHT);
+        g.setLineCap(Context2d.LineCap.ROUND);
+        g.setLineWidth(4);
+        g.setStrokeStyle("rgba(135,141,154,.35)");
+        g.beginPath();
+        g.moveTo(HMARGIN, y);
+        g.lineTo(WIDTH - HMARGIN, y);
+        g.stroke();
+        if (enabled) {
+            boolean highlighted = attachedElm != null && attachedElm.needsHighlight();
+            g.setStrokeStyle(highlighted ? CircuitElm.selectColor.getHexValue() : "#0a84ff");
+            g.beginPath();
+            g.moveTo(HMARGIN, y);
+            g.lineTo(x, y);
+            g.stroke();
+        }
+        g.setShadowBlur(5);
+        g.setShadowColor("rgba(0,0,0,.22)");
+        g.setShadowOffsetY(2);
+        g.setFillStyle(enabled ? "#ffffff" : "#d1d1d6");
+        g.beginPath();
+        g.arc(x, y, 8, 0, 2 * Math.PI, false);
+        g.fill();
+        g.setShadowColor("transparent");
+        g.setLineWidth(0.5);
+        g.setStrokeStyle("rgba(0,0,0,.15)");
+        g.stroke();
+    }
+
+    int calcValueFromPos(int x) {
+        int span = WIDTH - 2 * HMARGIN;
+        int offset = Math.max(0, Math.min(x - HMARGIN, span));
+        return min + (max - min) * offset / span;
+    }
+
 	public void onMouseDown(MouseDownEvent e){
 //		GWT.log("Down");
 		dragging=false;

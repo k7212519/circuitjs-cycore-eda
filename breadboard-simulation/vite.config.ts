@@ -40,10 +40,10 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_CIRCUITJS_DEV_ORIGIN || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
-        '/circuit/manifest.json': {
+        '^/circuit/(manifest[.]json|img/favicon[.]png)': {
           target: env.VITE_CIRCUITJS_DEV_ORIGIN || 'http://127.0.0.1:8000',
           changeOrigin: true,
-          rewrite: () => '/manifest.json',
+          rewrite: (path) => path.replace(/^\/circuit/, ''),
         },
         '/api': {
           target: env.VITE_API_DEV_ORIGIN || 'http://192.168.1.103:8088',

@@ -22,6 +22,14 @@ package com.lushprojects.circuitjs1.client;
 
 class DCVoltageElm extends VoltageElm {
 	public DCVoltageElm(int xx, int yy) { super(xx, yy, WF_DC); }
+
+	@Override
+	void drag(int xx, int yy) {
+		// VoltageElm stores the positive terminal second. Keep it at the
+		// initial click and move the negative terminal with the pointer.
+		setPosition(sim.snapGrid(xx), sim.snapGrid(yy), x2, y2);
+	}
+
 	Class getDumpClass() { return VoltageElm.class; }
 	int getShortcut() { return 'v'; }
-    }
+}

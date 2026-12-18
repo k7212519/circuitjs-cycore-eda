@@ -7,6 +7,23 @@ ACTIVE = {'code': 200, 'data': {'userId': 1, 'username': 'test', 'productAccess'
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
+    for entry in ['/', '/circuit/', '/circuit/login.html']:
+        page = browser.new_page(service_workers='block')
+        documents = []
+        page.on('request', lambda req: documents.append(req.url) if req.resource_type == 'document' else None)
+        page.goto(BASE + entry, wait_until='networkidle')
+        expect(page.locator('#loginForm')).to_be_visible()
+        assert documents == [BASE + entry], documents
+        assert page.locator('link[rel="icon"]').evaluate('el => el.href') == BASE + '/circuit/img/favicon.png'
+        for name in ['register', 'account-recover']:
+            path = name + '.html'
+            assert page.locator(f'a[href="{path}"]').evaluate('el => el.href') == BASE + '/circuit/' + path
+        page.once('dialog', lambda dialog: dialog.accept())
+        page.click('#offline-link')
+        page.wait_for_url(BASE + '/circuit/circuitjs.html')
+        print('PASS: direct login and guest mode', entry)
+        page.close()
+
     for scenario in ['active', 'self-return', 'missing-return', 'http401', 'business401', 'network-error', 'missing-token']:
         context = browser.new_context(service_workers='block')
         page = context.new_page()

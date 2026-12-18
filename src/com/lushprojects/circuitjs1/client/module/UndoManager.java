@@ -51,6 +51,7 @@ public class UndoManager {
 
 	public void loadUndoItem(UndoItem ui) {
 		sim.readCircuitPublic(ui.dump, sim.getRCNoCenter());
+		sim.setCircuitTitle(ui.title);
 		sim.setTransformScale(ui.scale);
 		sim.setTransform4(ui.transform4);
 		sim.setTransform5(ui.transform5);
